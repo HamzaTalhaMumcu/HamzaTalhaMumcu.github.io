@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PLAN_LIMITS, planKeyFromId } from "@/lib/billing/config";
+import { PLAN_LIMITS } from "@/lib/billing/config";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 
 function value(formData: FormData, key: string) { return String(formData.get(key) ?? "").trim(); }
 function validateProductUrl(valueToValidate: string) {
@@ -53,11 +54,9 @@ export async function createProject(formData: FormData) {
   const productUrl = validateProductUrl(productUrlValue);
   const [{ count }, { data: subscription }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-    supabase.from("subscriptions").select("plan_id, status, cancelled").eq("user_id", user.id).maybeSingle(),
+    supabase.from("subscriptions").select("plan_id, status, cancelled, provider_subscription_id").eq("user_id", user.id).maybeSingle(),
   ]);
-  const activePlan = subscription && !subscription.cancelled && ["active", "on_trial", "paused"].includes(subscription.status)
-    ? planKeyFromId(subscription.plan_id)
-    : "free";
+  const activePlan = await resolvePaddleEntitledPlan(subscription);
   if ((count ?? 0) >= PLAN_LIMITS[activePlan].projects) {
     throw new Error(`Your ${activePlan} plan allows up to ${PLAN_LIMITS[activePlan].projects} projects.`);
   }

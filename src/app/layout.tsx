@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://pitlo.me"),
+  metadataBase: new URL("https://www.pitlo.me"),
   title: {
     default: "PITLO — Your AI advertising team",
     template: "%s | PITLO",
@@ -23,14 +23,14 @@ export const metadata: Metadata = {
     "PITLO turns your product into a clear audience, advertising strategy, hooks, and ad copy.",
   openGraph: {
     type: "website",
-    url: "https://pitlo.me/",
+    url: "https://www.pitlo.me/",
     siteName: "PITLO",
     title: "PITLO — Your AI advertising team",
     description:
       "Turn your product into a clear audience, advertising strategy, hooks, and ad copy.",
     images: [
       {
-        url: "https://pitlo.me/og-image.png",
+        url: "https://www.pitlo.me/og-image.png",
       },
     ],
   },

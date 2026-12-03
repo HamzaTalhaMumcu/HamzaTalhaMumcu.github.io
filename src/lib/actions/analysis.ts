@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { createClient } from "@/lib/supabase/server";
-import { PLAN_LIMITS, planKeyFromId } from "@/lib/billing/config";
+import { PLAN_LIMITS } from "@/lib/billing/config";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 
 type AnalysisResult = {
   summary: string;
@@ -226,7 +227,7 @@ export async function generateProjectInsights(formData: FormData) {
   }
   const { data: subscription } = await supabase
     .from("subscriptions")
-    .select("plan_id, status, cancelled")
+    .select("plan_id, status, cancelled, provider_subscription_id")
     .eq("user_id", user.id)
     .maybeSingle();
   const { data: brand } = await supabase
@@ -234,9 +235,7 @@ export async function generateProjectInsights(formData: FormData) {
     .select("brand_name, brand_description, brand_voice, brand_values, preferred_words, avoid_words")
     .eq("id", user.id)
     .maybeSingle();
-  const activePlan = subscription && !subscription.cancelled && ["active", "on_trial", "paused"].includes(subscription.status)
-    ? planKeyFromId(subscription.plan_id)
-    : "free";
+  const activePlan = await resolvePaddleEntitledPlan(subscription);
   const monthlyQuota = PLAN_LIMITS[activePlan].analyses;
   const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
     p_user_id: user.id,
@@ -329,12 +328,10 @@ export async function generateMoreHooks(
 
   const { data: subscription } = await supabase
     .from("subscriptions")
-    .select("plan_id, status, cancelled")
+    .select("plan_id, status, cancelled, provider_subscription_id")
     .eq("user_id", user.id)
     .maybeSingle();
-  const activePlan = subscription && !subscription.cancelled && ["active", "on_trial", "paused"].includes(subscription.status)
-    ? planKeyFromId(subscription.plan_id)
-    : "free";
+  const activePlan = await resolvePaddleEntitledPlan(subscription);
   const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
     p_user_id: user.id,
     p_limit: PLAN_LIMITS[activePlan].analyses,

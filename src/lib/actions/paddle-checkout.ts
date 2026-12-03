@@ -1,0 +1,152 @@
+"use server";
+
+import { isIP } from "node:net";
+import { ApiError, type CountryCode } from "@paddle/paddle-node-sdk";
+import { headers } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { paddleTiers } from "@/lib/billing/paddle-tiers";
+import {
+  hasAuthenticatedCheckoutEmail,
+  isAllowedPaddlePrice,
+  isExpectedPreviewQuote,
+  minorAmountToDecimalString,
+  normalizePaddleCountryCode,
+  previewQuotesMatch,
+  resolveMonthlyCheckoutTier,
+} from "@/lib/billing/paddle-checkout-validation";
+import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
+import { signPaddleCheckoutIdentity } from "@/lib/paddle/identity";
+
+export async function createPaddleCheckoutTransaction(
+  planKey: string,
+  billingPeriod: string,
+  expectedQuote: unknown,
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user || !hasAuthenticatedCheckoutEmail(user.email)) {
+    return { error: "Sign in to subscribe to a PITLO plan." };
+  }
+
+  const tier = resolveMonthlyCheckoutTier(planKey, billingPeriod, paddleTiers);
+  if (!tier || !isExpectedPreviewQuote(expectedQuote)) {
+    return { error: "This plan is not available for checkout." };
+  }
+
+  const priceId = tier.priceId;
+
+  const { data: existingSubscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("status, cancelled")
+    .eq("user_id", user.id)
+    .not("provider_subscription_id", "is", null)
+    .in("status", ["active", "trialing", "past_due"])
+    .eq("cancelled", false)
+    .limit(1)
+    .maybeSingle();
+  if (subscriptionError) {
+    console.error("Could not check the current Paddle subscription:", subscriptionError.code);
+    return { error: "Could not verify your current plan. Please try again." };
+  }
+  if (existingSubscription) {
+    return { error: "You already have a Paddle subscription. Manage it from your profile." };
+  }
+
+  try {
+    const requestHeaders = await headers();
+    const countryCode = normalizePaddleCountryCode(
+      requestHeaders.get("x-vercel-ip-country"),
+    );
+    const forwardedIp = requestHeaders
+      .get("x-forwarded-for")
+      ?.split(",")[0]
+      ?.trim();
+    const customerIpAddress =
+      forwardedIp && isIP(forwardedIp) !== 0 ? forwardedIp : undefined;
+    const paddle = getPaddleInstance();
+    const allowedPrice = {
+      id: priceId,
+      productId: tier.productId,
+      amount: tier.monthlyPriceAmountUsd,
+    };
+    const price = await paddle.prices.get(priceId);
+
+    if (!isAllowedPaddlePrice(price, allowedPrice)) {
+      return {
+        error: "This plan's price is unavailable or has changed. Please refresh and try again.",
+      };
+    }
+
+    const transactionPreview = await paddle.transactions.preview({
+      items: [{ priceId, quantity: 1 }],
+      ...(countryCode
+        ? { address: { countryCode: countryCode as CountryCode } }
+        : {}),
+      ...(customerIpAddress ? { customerIpAddress } : {}),
+    });
+    const transactionTotal = transactionPreview.details.totals.total;
+    const previewCurrencyCode = transactionPreview.currencyCode;
+    const previewPrice = transactionPreview.items[0]?.price;
+
+    if (
+      transactionPreview.items.length !== 1 ||
+      previewPrice?.id !== priceId ||
+      !previewQuotesMatch(expectedQuote, {
+        currencyCode: previewCurrencyCode,
+        total: transactionTotal,
+      })
+    ) {
+      return {
+        error: "The displayed price changed. Refresh the pricing page before checking out.",
+      };
+    }
+
+    const totalForCheckout = minorAmountToDecimalString(
+      transactionTotal,
+      previewCurrencyCode,
+    );
+    if (!totalForCheckout) {
+      return { error: "Checkout could not verify the displayed price. Please try again." };
+    }
+
+    const transaction = await paddle.transactions.create({
+      items: [{ priceId, quantity: 1 }],
+      currencyCode: previewCurrencyCode,
+      customData: {
+        userId: user.id,
+        userEmail: user.email,
+        identitySignature: signPaddleCheckoutIdentity(user.id, user.email),
+      },
+    });
+
+    if (
+      transaction.currencyCode !== previewCurrencyCode ||
+      (transaction.details?.totals?.total != null &&
+        transaction.details.totals.total !== transactionTotal)
+    ) {
+      return {
+        error: "The checkout price could not be verified. Please refresh and try again.",
+      };
+    }
+
+    return {
+      transactionId: transaction.id,
+      priceId,
+      customerEmail: user.email,
+      countryCode,
+      checkoutQuote: {
+        currencyCode: previewCurrencyCode,
+        total: totalForCheckout,
+      },
+    };
+  } catch (error) {
+    if (error instanceof ApiError) {
+      console.error("Paddle checkout transaction failed:", error.code);
+      return { error: "Checkout could not be started. Please try again." };
+    }
+    console.error("Paddle checkout transaction failed.");
+    return { error: "Checkout could not be started. Please try again." };
+  }
+}

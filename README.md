@@ -22,34 +22,43 @@ The current foundation includes:
 - On-demand A/B hook variants
 - Draft Campaign → Ad Set → Ad assembly from generated outputs
 - In-app feedback form with Supabase persistence and ownership-focused RLS
-- Free, Starter, Pro, and future X plan definitions shown in the dashboard
+- Free, Starter, Pro, and Advanced plan definitions shown in the dashboard
 
 The insight engine uses Gemini. The server visits the product URL,
 extracts the page content, and sends it to Gemini together with the user's advertising brief.
 Users never enter an API key; configure `AI_PROVIDER_API_KEY` (or the legacy-compatible
-`GEMINI_API_KEY`), `AI_MODEL`, and optionally
-`AI_MONTHLY_QUOTA` is retained for local compatibility; production plan quotas are
-defined in `src/lib/billing/config.ts` and applied from the user's verified subscription.
+`GEMINI_API_KEY`) and optionally `AI_MODEL`. Production plan quotas are defined in
+`src/lib/billing/config.ts` and applied from the user's verified subscription.
 
-## Billing roadmap
+## Billing
 
-The dashboard currently shows the Free, Starter, Pro, and future X plans. Paid plan
-checkout remains locked until the Lemon Squeezy test checkout and webhook flow are
-verified. Create these products as monthly recurring variants in Lemon Squeezy test mode:
+Paddle is the payment provider for checkout, subscription webhooks, and the hosted
+customer portal. The Free plan provides 10 AI analyses per month. Paid plans are
+configured in `src/lib/billing/paddle-tiers.ts`. This application is locked to
+Paddle Production; its product and monthly price IDs must come from the live
+catalog and be set as `NEXT_PUBLIC_PADDLE_*` variables. Yearly billing is not
+configured or accepted.
 
-- PITLO Starter — `$9/month` — 50 AI analyses and up to 20 projects
-- PITLO Pro — `$19/month` — 200 AI analyses and unlimited projects
-- PITLO X — `$99/month` — future plan, keep checkout disabled until AI video generation is shipped
+Set these Production environment variables:
 
-The Free plan is available in-app and provides 10 AI analyses per month. Lemon Squeezy
-test-mode products are separate from live-mode products, so recreate or copy them when
-launching production billing. The eventual integration must verify signed webhooks
-server-side before changing a user's plan or quota.
+- Public: `NEXT_PUBLIC_PADDLE_ENV=production`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`
+  (must start with `live_`), and the three `NEXT_PUBLIC_PADDLE_PRODUCT_*_ID`
+  plus three `NEXT_PUBLIC_PADDLE_PRICE_*_MONTHLY` IDs.
+- Server-only: `PADDLE_API_KEY`, `PADDLE_NOTIFICATION_WEBHOOK_SECRET`,
+  `PADDLE_CHECKOUT_SIGNING_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY`.
+- Application: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
+  either `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY`.
 
-For billing, configure `LEMONSQUEEZY_API_KEY`, `LEMONSQUEEZY_STORE_ID`,
-`LEMONSQUEEZY_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, and the three
-`LEMONSQUEEZY_*_VARIANT_ID` values. Run `0006_add_subscriptions.sql` before testing
-checkout. The webhook URL is `/api/webhooks/lemonsqueezy`.
+The public token and catalog IDs are safe for the browser; API and signing
+secrets must never use a `NEXT_PUBLIC_` prefix. A missing catalog ID leaves
+pricing unavailable and checkout disabled. The webhook URL is
+`https://www.pitlo.me/api/webhooks/paddle`; subscribe it to customer create/update,
+subscription create/update/activate/trialing/resume/past-due/pause/cancel,
+transaction complete/past-due/payment-failed events. Paddle's signed webhook is
+the source of truth for subscription state, and paid access requires the latest
+recorded subscription transaction to be completed. The app also verifies a
+server-generated HMAC identity signature before associating webhook data with a
+user.
 
 ## Local development
 
@@ -59,12 +68,10 @@ checkout. The webhook URL is `/api/webhooks/lemonsqueezy`.
    npm install
    ```
 
-2. Copy `.env.example` to `.env.local` and add the Supabase project URL, anon key, and AI provider key.
+2. Copy `.env.example` to `.env.local` and add the required Supabase, Paddle Production, and AI provider values. Never use Paddle IDs or tokens from another environment.
 
-3. Apply `supabase/migrations/0001_initial_schema.sql`, `0002_add_ad_request.sql`,
-   `0003_align_ad_variants_schema.sql`, `0004_add_ai_usage_quota.sql`, `0005_add_feedback.sql`,
-   `0007_mvp_capabilities.sql`, `0008_repair_ai_quota.sql`, `0009_repair_campaign_columns.sql`,
-   and `0010_repair_campaign_platform.sql` to the Supabase project.
+3. Apply `supabase/migrations/0001_initial_schema.sql` through
+   `0011_paddle_fulfillment.sql` in version order to a local or new Supabase project.
 
 4. Start the development server:
 

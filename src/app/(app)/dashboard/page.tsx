@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PLAN_LIMITS, planKeyFromId } from "@/lib/billing/config";
+import { PLAN_LIMITS } from "@/lib/billing/config";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const supabase = await createClient();
@@ -10,14 +11,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [{ data: allProjects, error }, { data: usage }, { data: subscription }] = await Promise.all([
     supabase.from("projects").select("*").eq("user_id", user?.id ?? "").order("updated_at", { ascending: false }),
     supabase.from("ai_usage").select("generations, period_start").eq("user_id", user?.id ?? "").maybeSingle(),
-    supabase.from("subscriptions").select("plan_id, status, cancelled").eq("user_id", user?.id ?? "").maybeSingle(),
+    supabase.from("subscriptions").select("plan_id, status, cancelled, provider_subscription_id").eq("user_id", user?.id ?? "").maybeSingle(),
   ]);
   const projects = search
     ? allProjects?.filter((project) => [project.name, project.product_url, project.product_description, project.ad_request].some((value) => value?.toLowerCase().includes(search)))
     : allProjects;
-  const activePlan = subscription && !subscription.cancelled && ["active", "on_trial", "paused"].includes(subscription.status)
-    ? planKeyFromId(subscription.plan_id)
-    : "free";
+  const activePlan = await resolvePaddleEntitledPlan(subscription);
   const quota = PLAN_LIMITS[activePlan].analyses;
   const used = usage?.generations ?? 0;
 

@@ -19,6 +19,6 @@ export default function robots(): MetadataRoute.Robots {
         "/api/",
       ],
     },
-    sitemap: "https://pitlo.me/sitemap.xml",
+    sitemap: "https://www.pitlo.me/sitemap.xml",
   };
 }

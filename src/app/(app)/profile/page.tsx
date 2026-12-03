@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { PLAN_LIMITS, planKeyFromId, variantIdForPlan } from "@/lib/billing/config";
 import { plans } from "@/lib/billing/plans";
-import { createCheckout } from "@/lib/actions/billing";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 import { BrandContextForm } from "@/components/profile/brand-context-form";
+import { ManageSubscriptionButton } from "@/components/profile/manage-subscription-button";
 
 export const metadata: Metadata = {
   title: "Profile",
@@ -27,15 +27,15 @@ export default async function ProfilePage() {
   const [{ data: subscription }, { data: brand }] = await Promise.all([
     supabase
     .from("subscriptions")
-    .select("plan_id, status, cancelled, current_period_end")
+    .select("plan_id, status, cancelled, current_period_end, provider_customer_id, provider_subscription_id")
     .eq("user_id", user.id)
     .maybeSingle(),
     supabase.from("profiles").select("brand_name, brand_description, brand_voice, brand_values, preferred_words, avoid_words").eq("id", user.id).maybeSingle(),
   ]);
-  const active = subscription && !subscription.cancelled && ["active", "on_trial", "paused"].includes(subscription.status);
-  const planKey = active ? planKeyFromId(subscription.plan_id) : "free";
+  const planKey = await resolvePaddleEntitledPlan(subscription);
+  const active = planKey !== "free";
   const plan = plans.find((item) => item.key === planKey);
-  const status = active ? subscription.status.replace("_", " ") : "free";
+  const status = active ? (subscription?.status ?? "active").replace("_", " ") : "free";
 
   return (
     <main className="mx-auto w-full max-w-4xl px-6 py-10">
@@ -68,7 +68,7 @@ export default async function ProfilePage() {
         </div>
         <div className="mt-6 grid gap-4 border-t border-[#e4e7e2] pt-5 sm:grid-cols-2">
           <div><p className="text-sm text-[#647068]">Plan</p><p className="mt-1 font-medium">{plan?.description ?? "Free access to PITLO."}</p></div>
-          <div><p className="text-sm text-[#647068]">Next renewal</p><p className="mt-1 font-medium">{active ? formatDate(subscription.current_period_end) : "—"}</p></div>
+          <div><p className="text-sm text-[#647068]">Next renewal</p><p className="mt-1 font-medium">{active ? formatDate(subscription?.current_period_end ?? null) : "—"}</p></div>
         </div>
       </section>
       <section className="mt-4 rounded-2xl bg-white p-6 shadow-sm">
@@ -85,23 +85,21 @@ export default async function ProfilePage() {
           </div>
           <Link href="/support" className="text-sm font-semibold text-[#e45b35] hover:text-[#c94b29]">Support PITLO →</Link>
         </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {plans.map((item) => {
-            const isCurrent = item.key === planKey;
-            const isCheckoutReady = item.key === "starter" || item.key === "pro";
-            const locked = !isCurrent && !isCheckoutReady;
-            return (
-              <article key={item.key} className={`relative rounded-2xl border p-5 shadow-sm ${item.status === "coming-soon" ? "border-[#d8c7e8] bg-[#f6f0fb]" : isCurrent ? "border-[#b9d7bf] bg-[#edf8ef]" : "border-[#e4e7e2] bg-white"}`}>
-                {locked && <div className="absolute right-4 top-4 rounded-full bg-[#17201b] px-2.5 py-1 text-xs font-semibold text-white">{item.status === "coming-soon" ? "Coming soon" : "Unavailable"}</div>}
-                <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#8b968d]">{item.badge}</p>
-                <div className="mt-3 flex items-baseline gap-2"><h3 className="text-2xl font-semibold">{item.name}</h3><span className="text-3xl font-semibold text-[#17201b]">{item.price}</span>{item.cadence && <span className="text-sm text-[#647068]">{item.cadence}</span>}</div>
-                <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">{item.description}</p>
-                <div className="mt-5 space-y-2 text-sm font-medium text-[#334038]"><p>✦ {item.analyses}</p><p>▦ {item.projects}</p><p>Monthly limit: {PLAN_LIMITS[item.key].analyses} analyses</p></div>
-                <ul className="mt-5 space-y-2 border-t border-black/5 pt-4 text-sm text-[#647068]">{item.features.map((feature) => <li key={feature}>✓ {feature}</li>)}</ul>
-                {isCurrent ? <div className="mt-6 w-full rounded-xl bg-[#327044] px-4 py-3 text-center text-sm font-semibold text-white">Current plan</div> : locked ? <button type="button" disabled className="mt-6 w-full cursor-not-allowed rounded-xl bg-[#e6e8e4] px-4 py-3 text-sm font-semibold text-[#8b968d]">{item.status === "coming-soon" ? "Coming in a future update" : "Not available yet"}</button> : <form action={createCheckout}><input type="hidden" name="variant_id" value={variantIdForPlan(item.key as "starter" | "pro")} /><button type="submit" className="mt-6 w-full rounded-xl bg-[#17201b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32]">Choose {item.name}</button></form>}
-              </article>
-            );
-          })}
+        <p className="mt-3 text-sm leading-6 text-[#647068]">
+          Compare monthly Paddle plans, with localized pricing and secure hosted checkout.
+        </p>
+        <Link href="/pricing" className="mt-5 inline-flex rounded-xl bg-[#17201b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32]">
+          View Paddle plans
+        </Link>
+      </section>
+      <section className="mt-4 rounded-2xl bg-white p-6 shadow-sm">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Billing</p>
+            <h2 className="mt-2 text-2xl font-semibold">Manage your subscription</h2>
+            <p className="mt-2 text-sm leading-6 text-[#647068]">Update payment methods, view invoices, or cancel from Paddle&apos;s hosted portal.</p>
+          </div>
+          {subscription?.provider_customer_id && <ManageSubscriptionButton />}
         </div>
       </section>
     </main>

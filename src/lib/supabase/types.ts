@@ -172,6 +172,58 @@ export type CampaignAd = {
 export type Database = {
   public: {
     Tables: {
+      customers: {
+        Row: {
+          customer_id: string;
+          user_id: string | null;
+          email: string;
+          paddle_last_event_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          customer_id: string;
+          user_id?: string | null;
+          email: string;
+          paddle_last_event_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["customers"]["Insert"], "customer_id">>;
+        Relationships: [];
+      };
+      paddle_transactions: {
+        Row: {
+          transaction_id: string;
+          customer_id: string | null;
+          subscription_id: string | null;
+          status: string;
+          currency_code: string | null;
+          total: string | null;
+          paddle_last_event_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          transaction_id: string;
+          customer_id?: string | null;
+          subscription_id?: string | null;
+          status: string;
+          currency_code?: string | null;
+          total?: string | null;
+          paddle_last_event_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Omit<Database["public"]["Tables"]["paddle_transactions"]["Insert"], "transaction_id">>;
+        Relationships: [];
+      };
+      processed_webhooks: {
+        Row: { event_id: string; processed_at: string };
+        Insert: { event_id: string; processed_at?: string };
+        Update: Partial<Database["public"]["Tables"]["processed_webhooks"]["Insert"]>;
+        Relationships: [];
+      };
       ai_usage: {
         Row: { user_id: string; period_start: string; generations: number };
         Insert: { user_id: string; period_start?: string; generations?: number };
@@ -239,6 +291,13 @@ export type Database = {
           created_at: string;
           updated_at: string;
           cancelled: boolean;
+          scheduled_change_action: string | null;
+          scheduled_change_effective_at: string | null;
+          price_id: string | null;
+          product_id: string | null;
+          paddle_created_at: string | null;
+          paddle_last_event_at: string | null;
+          paddle_items: unknown | null;
         };
         Insert: {
           id?: string;
@@ -251,6 +310,13 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
           cancelled?: boolean;
+          scheduled_change_action?: string | null;
+          scheduled_change_effective_at?: string | null;
+          price_id?: string | null;
+          product_id?: string | null;
+          paddle_created_at?: string | null;
+          paddle_last_event_at?: string | null;
+          paddle_items?: unknown | null;
         };
         Update: Partial<Omit<Database["public"]["Tables"]["subscriptions"]["Insert"], "id" | "user_id">>;
         Relationships: [];
@@ -285,6 +351,44 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      upsert_paddle_customer: {
+        Args: {
+          p_customer_id: string;
+          p_user_id: string | null;
+          p_email: string;
+          p_last_event_at: string;
+        };
+        Returns: undefined;
+      };
+      upsert_paddle_subscription: {
+        Args: {
+          p_subscription_id: string;
+          p_user_id: string | null;
+          p_customer_id: string;
+          p_status: string;
+          p_plan_id: string;
+          p_price_id: string;
+          p_product_id: string;
+          p_scheduled_change_action: string | null;
+          p_scheduled_change_effective_at: string | null;
+          p_paddle_created_at: string;
+          p_paddle_items: unknown;
+          p_last_event_at: string;
+        };
+        Returns: undefined;
+      };
+      upsert_paddle_transaction: {
+        Args: {
+          p_transaction_id: string;
+          p_customer_id: string;
+          p_subscription_id: string | null;
+          p_status: string;
+          p_currency_code: string;
+          p_total: string;
+          p_last_event_at: string;
+        };
+        Returns: undefined;
+      };
       consume_ai_generation: {
         Args: { p_user_id: string; p_limit?: number };
         Returns: boolean;
