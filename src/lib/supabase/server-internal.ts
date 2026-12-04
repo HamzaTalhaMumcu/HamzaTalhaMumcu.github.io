@@ -2,17 +2,13 @@ import "server-only";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
-
-function requiredEnv(name: string) {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not configured.`);
-  return value;
-}
+import { getSupabaseAdminEnv } from "@/lib/supabase/server-env";
 
 export function createAdminClient() {
+  const { url, secretKey } = getSupabaseAdminEnv();
   return createSupabaseClient<Database>(
-    requiredEnv("NEXT_PUBLIC_SUPABASE_URL"),
-    requiredEnv("SUPABASE_SERVICE_ROLE_KEY"),
+    url,
+    secretKey,
     {
       auth: { autoRefreshToken: false, persistSession: false },
     },

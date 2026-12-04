@@ -41,13 +41,15 @@ configured or accepted.
 
 Set these Production environment variables:
 
-- Public: `NEXT_PUBLIC_PADDLE_ENV=production`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`
+- Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+  `NEXT_PUBLIC_PADDLE_ENV=production`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`
   (must start with `live_`), and the three `NEXT_PUBLIC_PADDLE_PRODUCT_*_ID`
   plus three `NEXT_PUBLIC_PADDLE_PRICE_*_MONTHLY` IDs.
-- Server-only: `PADDLE_API_KEY`, `PADDLE_NOTIFICATION_WEBHOOK_SECRET`,
-  `PADDLE_CHECKOUT_SIGNING_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY`.
-- Application: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
-  either `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY`.
+- Server-only: `SUPABASE_SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+  `PADDLE_API_KEY`, `PADDLE_NOTIFICATION_WEBHOOK_SECRET`, and
+  `PADDLE_CHECKOUT_SIGNING_SECRET`. The older Supabase `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  and `SUPABASE_SERVICE_ROLE_KEY` names remain supported as fallbacks.
+- Application: either `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY`.
 
 The public token and catalog IDs are safe for the browser; API and signing
 secrets must never use a `NEXT_PUBLIC_` prefix. A missing catalog ID leaves
