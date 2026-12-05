@@ -7,16 +7,21 @@ export interface AllowedPaddlePrice {
 export interface PaddlePriceSnapshot {
   id: string;
   productId: string;
-  status: string;
+  status: string | null;
   unitPrice: {
     amount: string;
     currencyCode: string;
-  };
+  } | null;
   billingCycle: {
     interval: string;
     frequency: number;
   } | null;
   trialPeriod: unknown | null;
+}
+
+export interface PaddleSubscriptionPriceItem {
+  price?: PaddlePriceSnapshot | null;
+  quantity?: number | null;
 }
 
 export interface ExpectedPreviewQuote {
@@ -58,15 +63,50 @@ export function isAllowedPaddlePrice(
   price: PaddlePriceSnapshot,
   allowed: AllowedPaddlePrice,
 ): boolean {
+  return price.status === "active" && hasExpectedPriceConfiguration(price, allowed);
+}
+
+function hasExpectedPriceConfiguration(
+  price: PaddlePriceSnapshot,
+  allowed: AllowedPaddlePrice,
+): boolean {
   return (
     price.id === allowed.id &&
     price.productId === allowed.productId &&
-    price.status === "active" &&
-    price.unitPrice.currencyCode === "USD" &&
+    price.unitPrice?.currencyCode === "USD" &&
     price.unitPrice.amount === allowed.amount &&
     price.billingCycle?.interval === "month" &&
     price.billingCycle.frequency === 1 &&
     price.trialPeriod === null
+  );
+}
+
+export function resolveConfiguredSubscriptionTier<
+  T extends {
+    key: string;
+    productId: string;
+    monthlyPriceAmountUsd: string;
+    priceId: string;
+  },
+>(
+  items: readonly PaddleSubscriptionPriceItem[],
+  tiers: readonly T[],
+): T | null {
+  if (items.length !== 1 || items[0].quantity !== 1 || !items[0].price) {
+    return null;
+  }
+
+  const price = items[0].price;
+  return (
+    tiers.find(
+      (tier) =>
+        Boolean(tier.productId && tier.priceId) &&
+        hasExpectedPriceConfiguration(price, {
+          id: tier.priceId,
+          productId: tier.productId,
+          amount: tier.monthlyPriceAmountUsd,
+        }),
+    ) ?? null
   );
 }
 

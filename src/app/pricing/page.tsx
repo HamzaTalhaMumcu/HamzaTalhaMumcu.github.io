@@ -11,26 +11,34 @@ export const metadata: Metadata = {
   alternates: { canonical: "/pricing" },
 };
 
-function requiredEnv(name: "NEXT_PUBLIC_PADDLE_ENV" | "NEXT_PUBLIC_PADDLE_CLIENT_TOKEN") {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not configured.`);
-  return value;
-}
-
 export default async function PricingRoute() {
+  const environment = process.env.NEXT_PUBLIC_PADDLE_ENV?.trim();
+  const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim();
+
+  if (environment !== "production" || !clientToken?.startsWith("live_")) {
+    return (
+      <>
+        <main className="mx-auto min-h-screen max-w-3xl px-5 py-16 sm:px-6">
+          <h1 className="text-4xl font-semibold tracking-tight">
+            Plans for your advertising workflow.
+          </h1>
+          <p
+            role="status"
+            className="mt-6 rounded-xl border border-[#e4e7e2] bg-white px-4 py-4 text-[#647068]"
+          >
+            Subscriptions are temporarily unavailable while our payment system
+            is being configured. Please try again later.
+          </p>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
   const requestHeaders = await headers();
   const countryCode = normalizePaddleCountryCode(
     requestHeaders.get("x-vercel-ip-country"),
   );
-
-  const environment = requiredEnv("NEXT_PUBLIC_PADDLE_ENV");
-  if (environment !== "production") {
-    throw new Error('NEXT_PUBLIC_PADDLE_ENV must be exactly "production".');
-  }
-  const clientToken = requiredEnv("NEXT_PUBLIC_PADDLE_CLIENT_TOKEN");
-  if (!clientToken.startsWith("live_")) {
-    throw new Error("NEXT_PUBLIC_PADDLE_CLIENT_TOKEN must be a live client-side token.");
-  }
 
   return (
     <>

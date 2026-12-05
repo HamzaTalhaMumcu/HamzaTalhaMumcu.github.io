@@ -17,7 +17,8 @@ import {
   type TransactionPastDueEvent,
   type TransactionPaymentFailedEvent,
 } from "@paddle/paddle-node-sdk";
-import { paddleTierForProductId } from "@/lib/billing/paddle-tiers";
+import { paddleTiers } from "@/lib/billing/paddle-tiers";
+import { resolveConfiguredSubscriptionTier } from "@/lib/billing/paddle-checkout-validation";
 import { createAdminClient } from "@/lib/supabase/server-internal";
 import { verifyPaddleCheckoutIdentity } from "@/lib/paddle/identity";
 
@@ -100,8 +101,14 @@ async function handleCustomer(event: CustomerEvent) {
 }
 
 async function handleSubscription(event: SubscriptionEvent) {
+  const tier = resolveConfiguredSubscriptionTier(event.data.items, paddleTiers);
+  if (!tier) {
+    throw new Error(
+      "Paddle subscription items do not match a configured product and price.",
+    );
+  }
+
   const supabase = createAdminClient();
-  const firstItem = event.data.items[0];
   const identity = verifyPaddleCheckoutIdentity(event.data.customData);
   let userId = identity?.userId ?? null;
   if (identity) {
@@ -124,10 +131,6 @@ async function handleSubscription(event: SubscriptionEvent) {
       throw new Error("Paddle subscription has no verified account association.");
     }
   }
-  const priceId = firstItem?.price?.id ?? "";
-  const productId = firstItem?.price?.productId ?? "";
-  const tier = paddleTierForProductId(productId);
-  if (!tier) throw new Error("Paddle subscription product is not configured.");
 
   const { error } = await supabase.rpc("upsert_paddle_subscription", {
     p_subscription_id: event.data.id,
@@ -135,8 +138,8 @@ async function handleSubscription(event: SubscriptionEvent) {
     p_customer_id: event.data.customerId,
     p_status: event.data.status,
     p_plan_id: tier.key,
-    p_price_id: priceId,
-    p_product_id: productId,
+    p_price_id: tier.priceId,
+    p_product_id: tier.productId,
     p_scheduled_change_action: event.data.scheduledChange?.action ?? null,
     p_scheduled_change_effective_at:
       event.data.scheduledChange?.effectiveAt ?? null,

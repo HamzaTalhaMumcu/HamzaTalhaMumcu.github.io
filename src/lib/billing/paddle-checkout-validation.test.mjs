@@ -7,6 +7,7 @@ import {
   minorAmountToDecimalString,
   normalizePaddleCountryCode,
   previewQuotesMatch,
+  resolveConfiguredSubscriptionTier,
   resolveMonthlyCheckoutTier,
 } from "./paddle-checkout-validation.ts";
 import { paddleSubscriptionHasEntitlement } from "./config.ts";
@@ -102,6 +103,64 @@ test("rejects an incorrect amount, currency, billing interval, trial, status, pr
 
   for (const invalidPrice of invalidPrices) {
     assert.equal(isAllowedPaddlePrice(invalidPrice, allowed), false);
+  }
+});
+
+test("accepts only a single configured subscription price at quantity one", () => {
+  tiers.forEach((tier, index) => {
+    const { price } = priceFor(index);
+    assert.equal(
+      resolveConfiguredSubscriptionTier([{ price, quantity: 1 }], tiers),
+      tier,
+    );
+  });
+
+  const { price } = priceFor(0);
+  assert.equal(
+    resolveConfiguredSubscriptionTier(
+      [{ price: { ...price, status: "archived" }, quantity: 1 }],
+      tiers,
+    ),
+    tiers[0],
+  );
+  assert.equal(resolveConfiguredSubscriptionTier([], tiers), null);
+  assert.equal(
+    resolveConfiguredSubscriptionTier(
+      [{ price, quantity: 1 }, { price, quantity: 1 }],
+      tiers,
+    ),
+    null,
+  );
+  assert.equal(
+    resolveConfiguredSubscriptionTier([{ price, quantity: 2 }], tiers),
+    null,
+  );
+  assert.equal(
+    resolveConfiguredSubscriptionTier([{ quantity: 1 }], tiers),
+    null,
+  );
+});
+
+test("rejects subscription prices that differ from configured IDs or terms", () => {
+  const { price } = priceFor(0);
+  const mismatchedPrices = [
+    { ...price, id: "pri_other" },
+    { ...price, productId: "pro_other" },
+    { ...price, unitPrice: { ...price.unitPrice, amount: "2000" } },
+    { ...price, unitPrice: { ...price.unitPrice, currencyCode: "EUR" } },
+    { ...price, billingCycle: { interval: "year", frequency: 1 } },
+    { ...price, billingCycle: { interval: "month", frequency: 2 } },
+    { ...price, trialPeriod: { interval: "week", frequency: 1 } },
+  ];
+
+  for (const mismatchedPrice of mismatchedPrices) {
+    assert.equal(
+      resolveConfiguredSubscriptionTier(
+        [{ price: mismatchedPrice, quantity: 1 }],
+        tiers,
+      ),
+      null,
+    );
   }
 });
 
