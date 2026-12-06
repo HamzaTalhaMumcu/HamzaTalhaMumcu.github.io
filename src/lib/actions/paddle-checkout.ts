@@ -17,6 +17,7 @@ import {
 } from "@/lib/billing/paddle-checkout-validation";
 import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
 import { signPaddleCheckoutIdentity } from "@/lib/paddle/identity";
+import { resolvePaddleTransactionLocation } from "@/lib/paddle/paddle-diagnostics-core";
 import {
   createDiagnosticPaddleTransaction,
   getDiagnosticPaddlePrice,
@@ -78,6 +79,10 @@ export async function createPaddleCheckoutTransaction(
       ?.trim();
     const customerIpAddress =
       forwardedIp && isIP(forwardedIp) !== 0 ? forwardedIp : undefined;
+    const location = resolvePaddleTransactionLocation(
+      countryCode,
+      customerIpAddress,
+    );
     const paddle = getPaddleInstance();
     startPaddleApiRootDiagnostics();
     const allowedPrice = {
@@ -103,16 +108,21 @@ export async function createPaddleCheckoutTransaction(
       () =>
         paddle.transactions.preview({
           items: [{ priceId, quantity: 1 }],
-          ...(countryCode
-            ? { address: { countryCode: countryCode as CountryCode } }
+          ...(location.address
+            ? {
+                address: {
+                  countryCode: location.address.countryCode as CountryCode,
+                },
+              }
             : {}),
-          ...(customerIpAddress ? { customerIpAddress } : {}),
+          ...(location.customerIpAddress
+            ? { customerIpAddress: location.customerIpAddress }
+            : {}),
         }),
       () =>
         previewDiagnosticPaddleTransaction({
           priceId,
-          countryCode,
-          customerIpAddress,
+          location,
         }),
     );
     const transactionTotal = transactionPreview.details.totals.total;

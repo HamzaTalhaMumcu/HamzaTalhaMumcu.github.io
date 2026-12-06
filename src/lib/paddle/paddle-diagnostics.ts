@@ -14,7 +14,9 @@ import {
 import {
   extractPaddleRequestId,
   sanitizePaddleDiagnosticText,
+  sanitizePaddleValidationErrors,
   summarizePaddleApiRoot,
+  type PaddleTransactionLocation,
 } from "@/lib/paddle/paddle-diagnostics-core";
 
 export type PaddleCheckoutDiagnosticStage =
@@ -197,6 +199,11 @@ async function logPaddleApiRoot(): Promise<void> {
           process.env.PADDLE_API_KEY,
         ),
         request_id: getRequestId(error),
+        validation_errors: sanitizePaddleValidationErrors(
+          error.errors,
+          error.code,
+          process.env.PADDLE_API_KEY,
+        ),
       });
       return;
     }
@@ -232,6 +239,11 @@ export async function runPaddleCheckoutDiagnosticStage<T>(
           process.env.PADDLE_API_KEY,
         ),
         request_id: getRequestId(error),
+        validation_errors: sanitizePaddleValidationErrors(
+          error.errors,
+          error.code,
+          process.env.PADDLE_API_KEY,
+        ),
       });
     } else {
       console.error("Paddle checkout stage failed:", {
@@ -255,20 +267,20 @@ export async function getDiagnosticPaddlePrice(
 
 export async function previewDiagnosticPaddleTransaction(input: {
   priceId: string;
-  countryCode?: string;
-  customerIpAddress?: string;
+  location: PaddleTransactionLocation;
 }): Promise<TransactionPreview> {
+  const locationPayload =
+    input.location.address
+      ? { address: { country_code: input.location.address.countryCode } }
+      : input.location.customerIpAddress
+        ? { customer_ip_address: input.location.customerIpAddress }
+        : {};
   const response = await paddleApiRequest<ITransactionPreviewResponse>(
     "POST",
     "/transactions/preview",
     {
       items: [{ price_id: input.priceId, quantity: 1 }],
-      ...(input.countryCode
-        ? { address: { country_code: input.countryCode } }
-        : {}),
-      ...(input.customerIpAddress
-        ? { customer_ip_address: input.customerIpAddress }
-        : {}),
+      ...locationPayload,
     },
   );
   return new TransactionPreview(response.data);
