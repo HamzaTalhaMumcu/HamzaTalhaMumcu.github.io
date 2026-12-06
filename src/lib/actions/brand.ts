@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
+import { hasPlanFeature } from "@/lib/billing/plan-access";
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim() || null;
@@ -12,14 +14,34 @@ export async function saveBrandProfile(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { error } = await supabase.from("profiles").update({
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status, cancelled, provider_subscription_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) throw new Error("Could not verify your PITLO plan.");
+  const activePlan = await resolvePaddleEntitledPlan(subscription);
+  const hasFullBrandBrain = hasPlanFeature(activePlan, "fullBrandBrain");
+  if (
+    !hasFullBrandBrain &&
+    ["brand_values", "preferred_words", "avoid_words"].some((key) => text(formData, key))
+  ) {
+    throw new Error("Full Brand Brain fields require the Starter plan or higher.");
+  }
+
+  const values = {
     brand_name: text(formData, "brand_name"),
     brand_description: text(formData, "brand_description"),
     brand_voice: text(formData, "brand_voice"),
-    brand_values: text(formData, "brand_values"),
-    preferred_words: text(formData, "preferred_words"),
-    avoid_words: text(formData, "avoid_words"),
-  }).eq("id", user.id);
+    ...(hasFullBrandBrain
+      ? {
+          brand_values: text(formData, "brand_values"),
+          preferred_words: text(formData, "preferred_words"),
+          avoid_words: text(formData, "avoid_words"),
+        }
+      : {}),
+  };
+  const { error } = await supabase.from("profiles").update(values).eq("id", user.id);
   if (error) throw new Error(error.message);
   revalidatePath("/profile");
 }

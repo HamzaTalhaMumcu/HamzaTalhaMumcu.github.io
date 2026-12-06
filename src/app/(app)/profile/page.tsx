@@ -24,15 +24,24 @@ export default async function ProfilePage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [{ data: subscription }, { data: brand }] = await Promise.all([
-    supabase
+  const { data: subscription } = await supabase
     .from("subscriptions")
     .select("plan_id, status, cancelled, current_period_end, provider_customer_id, provider_subscription_id")
     .eq("user_id", user.id)
-    .maybeSingle(),
-    supabase.from("profiles").select("brand_name, brand_description, brand_voice, brand_values, preferred_words, avoid_words").eq("id", user.id).maybeSingle(),
-  ]);
+    .maybeSingle();
   const planKey = await resolvePaddleEntitledPlan(subscription);
+  const { data: brand } =
+    planKey === "free"
+      ? await supabase
+          .from("profiles")
+          .select("brand_name, brand_description, brand_voice")
+          .eq("id", user.id)
+          .maybeSingle()
+      : await supabase
+          .from("profiles")
+          .select("brand_name, brand_description, brand_voice, brand_values, preferred_words, avoid_words")
+          .eq("id", user.id)
+          .maybeSingle();
   const active = planKey !== "free";
   const plan = plans.find((item) => item.key === planKey);
   const status = active ? (subscription?.status ?? "active").replace("_", " ") : "free";
@@ -86,7 +95,7 @@ export default async function ProfilePage() {
           <Link href="/support" className="text-sm font-semibold text-[#e45b35] hover:text-[#c94b29]">Support PITLO →</Link>
         </div>
         <p className="mt-3 text-sm leading-6 text-[#647068]">
-          Compare monthly Paddle plans, with localized pricing and secure hosted checkout.
+          Compare monthly and annual Paddle plans, with localized pricing and secure hosted checkout.
         </p>
         <Link href="/pricing" className="mt-5 inline-flex rounded-xl bg-[#17201b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32]">
           View Paddle plans

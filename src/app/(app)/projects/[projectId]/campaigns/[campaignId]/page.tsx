@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CampaignEditForm } from "@/components/projects/campaign-edit-form";
+import { FeatureUpgradeButton } from "@/components/billing/plan-upgrade-provider";
+import { hasPlanFeature } from "@/lib/billing/plan-access";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 import type { Campaign, CampaignAd, CampaignAdSet } from "@/lib/supabase/types";
 
 function formatDate(value: string) {
@@ -24,6 +27,25 @@ export default async function CampaignDetailPage({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) notFound();
+
+  const { data: subscription } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status, cancelled, provider_subscription_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (!hasPlanFeature(await resolvePaddleEntitledPlan(subscription), "campaignBuilder")) {
+    return (
+      <main className="mx-auto max-w-3xl px-6 py-12">
+        <Link href={`/projects/${projectId}`} className="text-sm font-medium text-[#647068] hover:text-[#e45b35]">← Back to project</Link>
+        <section className="mt-8 rounded-3xl bg-white p-8 shadow-sm">
+          <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Starter feature</p>
+          <h1 className="mt-2 text-3xl font-semibold">Campaign builder</h1>
+          <p className="mt-3 leading-7 text-[#647068]">Upgrade to Starter or higher to manage campaign drafts and their creative snapshots.</p>
+          <FeatureUpgradeButton feature="campaignBuilder" className="mt-5 rounded-xl bg-[#17201b] px-5 py-3 font-semibold text-white hover:bg-[#2b3d32]">Unlock campaign builder</FeatureUpgradeButton>
+        </section>
+      </main>
+    );
+  }
 
   const [{ data: project }, { data: campaign }] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).eq("user_id", user.id).single(),

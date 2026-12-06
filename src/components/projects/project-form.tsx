@@ -4,6 +4,8 @@ import { FormEvent } from "react";
 import { createProject, updateProject } from "@/lib/actions/projects";
 import type { Project } from "@/lib/supabase/types";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { FeatureUpgradeButton } from "@/components/billing/plan-upgrade-provider";
+import type { PaidPlanKey } from "@/lib/billing/plan-access";
 
 const urlMessage = "Enter a valid URL, for example https://example.com.";
 const competitorMessage = "Enter valid competitor URLs, one per line, for example https://competitor.com.";
@@ -18,7 +20,13 @@ function isValidUrl(value: string) {
   }
 }
 
-export function ProjectForm({ project }: { project?: Project }) {
+export function ProjectForm({
+  project,
+  projectLimitTargetPlan,
+}: {
+  project?: Project;
+  projectLimitTargetPlan?: PaidPlanKey;
+}) {
   const action = project ? updateProject : createProject;
 
   function validateCompetitors(event: FormEvent<HTMLFormElement>) {
@@ -66,7 +74,21 @@ export function ProjectForm({ project }: { project?: Project }) {
         Competitor URLs <span className="font-normal text-[#8b968d]">(optional, up to 5)</span>
         <textarea name="competitors" rows={3} defaultValue={project?.competitors?.join("\n") ?? ""} placeholder="One URL per line, e.g. https://competitor.com" onInput={(event) => event.currentTarget.setCustomValidity("")} className="mt-2 w-full resize-none rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]" />
       </label>
-      <SubmitButton idleLabel={project ? "Save changes" : "Create project"} pendingLabel={project ? "Saving..." : "Creating..."} className="rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]" />
+      {projectLimitTargetPlan ? (
+        <div>
+          <FeatureUpgradeButton
+            feature="projectCreation"
+            targetPlan={projectLimitTargetPlan}
+            type="submit"
+            className="rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]"
+          >
+            Unlock more project capacity
+          </FeatureUpgradeButton>
+          <p className="mt-2 text-sm text-[#647068]">Your current plan has reached its project limit.</p>
+        </div>
+      ) : (
+        <SubmitButton idleLabel={project ? "Save changes" : "Create project"} pendingLabel={project ? "Saving..." : "Creating..."} className="rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]" />
+      )}
     </form>
   );
 }

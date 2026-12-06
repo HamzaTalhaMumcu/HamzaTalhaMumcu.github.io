@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
+import { hasPlanFeature } from "@/lib/billing/plan-access";
 
 export async function createCampaign(formData: FormData) {
   const projectId = String(formData.get("project_id") ?? "").trim();
@@ -11,6 +13,15 @@ export async function createCampaign(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status, cancelled, provider_subscription_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) throw new Error("Could not verify your PITLO plan.");
+  if (!hasPlanFeature(await resolvePaddleEntitledPlan(subscription), "campaignBuilder")) {
+    throw new Error("The campaign builder requires the Starter plan or higher.");
+  }
 
   const [{ data: project }, { data: strategy }, { data: variants }] = await Promise.all([
     supabase.from("projects").select("id, name").eq("id", projectId).eq("user_id", user.id).single(),
@@ -76,6 +87,15 @@ export async function updateCampaign(
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: "You must be signed in to update a campaign." };
+  const { data: subscription, error: subscriptionError } = await supabase
+    .from("subscriptions")
+    .select("plan_id, status, cancelled, provider_subscription_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (subscriptionError) return { error: "Could not verify your PITLO plan." };
+  if (!hasPlanFeature(await resolvePaddleEntitledPlan(subscription), "campaignBuilder")) {
+    return { error: "The campaign builder requires the Starter plan or higher." };
+  }
 
   const { error } = await supabase
     .from("campaigns")

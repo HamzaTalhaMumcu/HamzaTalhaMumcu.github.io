@@ -33,18 +33,20 @@ Users never enter an API key; configure `AI_PROVIDER_API_KEY` (or the legacy-com
 ## Billing
 
 Paddle is the payment provider for checkout, subscription webhooks, and the hosted
-customer portal. The Free plan provides 10 AI analyses per month. Paid plans are
-configured in `src/lib/billing/paddle-tiers.ts`. This application is locked to
-Paddle Production; its product and monthly price IDs must come from the live
-catalog and be set as `NEXT_PUBLIC_PADDLE_*` variables. Yearly billing is not
-configured or accepted.
+customer portal. Free includes 3 AI analyses per month and 1 project. Paid plans
+are Starter ($19.99/month or $199.90/year), Pro ($49.99/month or $499.90/year),
+and Advanced ($99.99/month or $999.90/year). Their product and monthly/yearly
+price IDs are configured in `src/lib/billing/paddle-tiers.ts`. New paid checkout
+is accepted only when the Paddle price has the matching amount and billing cycle
+and a 7-day trial. This application is locked to Paddle Production.
 
 Set these Production environment variables:
 
 - Public: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
   `NEXT_PUBLIC_PADDLE_ENV=production`, `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`
   (must start with `live_`), and the three `NEXT_PUBLIC_PADDLE_PRODUCT_*_ID`
-  plus three `NEXT_PUBLIC_PADDLE_PRICE_*_MONTHLY` IDs.
+  plus the three `NEXT_PUBLIC_PADDLE_PRICE_*_MONTHLY` and three
+  `NEXT_PUBLIC_PADDLE_PRICE_*_YEARLY` IDs.
 - Server-only: `SUPABASE_SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
   `PADDLE_API_KEY`, `PADDLE_NOTIFICATION_WEBHOOK_SECRET`, and
   `PADDLE_CHECKOUT_SIGNING_SECRET`. The older Supabase `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -52,8 +54,12 @@ Set these Production environment variables:
 - Application: either `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY`.
 
 The public token and catalog IDs are safe for the browser; API and signing
-secrets must never use a `NEXT_PUBLIC_` prefix. A missing catalog ID leaves
-pricing unavailable and checkout disabled. The webhook URL is
+secrets must never use a `NEXT_PUBLIC_` prefix. Missing catalog IDs, an
+unconfigured 7-day trial, or a missing client token leaves paid pricing
+unavailable and checkout disabled. `supabase/migrations/0013_enforce_plan_entitlements.sql`
+adds database-level protection for project limits, monthly analysis quotas,
+campaign writes, and full Brand Brain fields; apply it to the target database
+before enabling the complete plan system. The webhook URL is
 `https://www.pitlo.me/api/webhooks/paddle`; subscribe it to customer create/update,
 subscription create/update/activate/trialing/resume/past-due/pause/cancel,
 transaction complete/past-due/payment-failed events. Paddle's signed webhook is

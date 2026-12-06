@@ -8,7 +8,7 @@ import {
   normalizePaddleCountryCode,
   previewQuotesMatch,
   resolveConfiguredSubscriptionTier,
-  resolveMonthlyCheckoutTier,
+  resolveCheckoutTier,
 } from "./paddle-checkout-validation.ts";
 import { paddleSubscriptionHasEntitlement } from "./config.ts";
 
@@ -16,57 +16,62 @@ const tiers = [
   {
     key: "starter",
     productId: "pro_starter",
-    monthlyPriceAmountUsd: "1999",
-    priceId: "pri_starter",
+    priceAmountUsd: { month: "1999", year: "19990" },
+    priceId: { month: "pri_starter_month", year: "pri_starter_year" },
   },
   {
     key: "pro",
     productId: "pro_pro",
-    monthlyPriceAmountUsd: "4999",
-    priceId: "pri_pro",
+    priceAmountUsd: { month: "4999", year: "49990" },
+    priceId: { month: "pri_pro_month", year: "pri_pro_year" },
   },
   {
     key: "x",
     productId: "pro_advanced",
-    monthlyPriceAmountUsd: "9999",
-    priceId: "pri_advanced",
+    priceAmountUsd: { month: "9999", year: "99990" },
+    priceId: { month: "pri_advanced_month", year: "pri_advanced_year" },
   },
 ];
 
-function priceFor(tierIndex) {
+function priceFor(tierIndex, billingPeriod = "month") {
   const tier = tiers[tierIndex];
+  const interval = billingPeriod === "month" ? "month" : "year";
   return {
     price: {
-      id: tier.priceId,
+      id: tier.priceId[billingPeriod],
       productId: tier.productId,
       status: "active",
       unitPrice: {
-        amount: tier.monthlyPriceAmountUsd,
+        amount: tier.priceAmountUsd[billingPeriod],
         currencyCode: "USD",
       },
-      billingCycle: { interval: "month", frequency: 1 },
-      trialPeriod: null,
+      billingCycle: { interval, frequency: 1 },
+      trialPeriod: { interval: "day", frequency: 7 },
     },
     allowed: {
-      id: tier.priceId,
+      id: tier.priceId[billingPeriod],
       productId: tier.productId,
-      amount: tier.monthlyPriceAmountUsd,
+      amount: tier.priceAmountUsd[billingPeriod],
+      billingPeriod,
     },
   };
 }
 
-test("allows the configured monthly Starter, Pro, and Advanced plans", () => {
+test("resolves configured monthly and annual Starter, Pro, and Advanced prices", () => {
   for (const tier of tiers) {
-    assert.equal(
-      resolveMonthlyCheckoutTier(tier.key, "month", tiers),
-      tier,
-    );
+    for (const period of ["month", "year"]) {
+      assert.equal(resolveCheckoutTier(tier.key, period, tiers), tier);
+      assert.equal(
+        resolveCheckoutTier(tier.key, period, tiers).priceId[period],
+        tier.priceId[period],
+      );
+    }
   }
 });
 
-test("rejects yearly billing and unknown plans", () => {
-  assert.equal(resolveMonthlyCheckoutTier("starter", "year", tiers), null);
-  assert.equal(resolveMonthlyCheckoutTier("unknown", "month", tiers), null);
+test("rejects unknown plans and billing periods", () => {
+  assert.equal(resolveCheckoutTier("unknown", "month", tiers), null);
+  assert.equal(resolveCheckoutTier("starter", "weekly", tiers), null);
 });
 
 test("accepts only authenticated users with an email", () => {
@@ -82,10 +87,12 @@ test("omits missing and unknown country codes sent to Paddle", () => {
   assert.equal(normalizePaddleCountryCode("OTHERS"), undefined);
 });
 
-test("accepts each configured price only when all Paddle price fields match", () => {
+test("accepts each configured plan price only with the exact seven-day trial", () => {
   tiers.forEach((_, index) => {
-    const { price, allowed } = priceFor(index);
-    assert.equal(isAllowedPaddlePrice(price, allowed), true);
+    for (const period of ["month", "year"]) {
+      const { price, allowed } = priceFor(index, period);
+      assert.equal(isAllowedPaddlePrice(price, allowed), true);
+    }
   });
 });
 
@@ -95,7 +102,9 @@ test("rejects an incorrect amount, currency, billing interval, trial, status, pr
     { ...price, unitPrice: { ...price.unitPrice, amount: "2000" } },
     { ...price, unitPrice: { ...price.unitPrice, currencyCode: "EUR" } },
     { ...price, billingCycle: { interval: "year", frequency: 1 } },
+    { ...price, trialPeriod: null },
     { ...price, trialPeriod: { interval: "week", frequency: 1 } },
+    { ...price, trialPeriod: { interval: "day", frequency: 14 } },
     { ...price, status: "archived" },
     { ...price, productId: "pro_other" },
     { ...price, id: "pri_other" },
@@ -109,18 +118,24 @@ test("rejects an incorrect amount, currency, billing interval, trial, status, pr
 test("accepts only a single configured subscription price at quantity one", () => {
   tiers.forEach((tier, index) => {
     const { price } = priceFor(index);
-    assert.equal(
+    assert.deepEqual(
       resolveConfiguredSubscriptionTier([{ price, quantity: 1 }], tiers),
-      tier,
+      { tier, billingPeriod: "month", priceId: tier.priceId.month },
     );
   });
+
+  const { price: annualPrice } = priceFor(1, "year");
+  assert.deepEqual(
+    resolveConfiguredSubscriptionTier([{ price: annualPrice, quantity: 1 }], tiers),
+    { tier: tiers[1], billingPeriod: "year", priceId: tiers[1].priceId.year },
+  );
 
   const { price } = priceFor(0);
   assert.equal(
     resolveConfiguredSubscriptionTier(
       [{ price: { ...price, status: "archived" }, quantity: 1 }],
       tiers,
-    ),
+    )?.tier,
     tiers[0],
   );
   assert.equal(resolveConfiguredSubscriptionTier([], tiers), null);
@@ -150,7 +165,6 @@ test("rejects subscription prices that differ from configured IDs or terms", () 
     { ...price, unitPrice: { ...price.unitPrice, currencyCode: "EUR" } },
     { ...price, billingCycle: { interval: "year", frequency: 1 } },
     { ...price, billingCycle: { interval: "month", frequency: 2 } },
-    { ...price, trialPeriod: { interval: "week", frequency: 1 } },
   ];
 
   for (const mismatchedPrice of mismatchedPrices) {
@@ -162,6 +176,19 @@ test("rejects subscription prices that differ from configured IDs or terms", () 
       null,
     );
   }
+});
+
+test("subscription synchronization accepts historic prices without changing checkout trial validation", () => {
+  const { price, allowed } = priceFor(0);
+  const historicPrice = { ...price, trialPeriod: null };
+  assert.equal(isAllowedPaddlePrice(historicPrice, allowed), false);
+  assert.equal(
+    resolveConfiguredSubscriptionTier(
+      [{ price: historicPrice, quantity: 1 }],
+      tiers,
+    )?.tier,
+    tiers[0],
+  );
 });
 
 test("rejects preview quotes that do not exactly match the server preview", () => {

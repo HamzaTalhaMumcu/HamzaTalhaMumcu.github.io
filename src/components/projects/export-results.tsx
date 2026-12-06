@@ -1,5 +1,7 @@
 "use client";
 
+import { FeatureUpgradeButton } from "@/components/billing/plan-upgrade-provider";
+
 type ExportResultsProps = {
   projectName: string;
   analysis: {
@@ -60,20 +62,20 @@ export function ExportResults({
 
   return (
     <div className="flex flex-wrap gap-3">
-      <button
-        type="button"
+      <FeatureUpgradeButton
+        feature="exports"
         onClick={downloadCsv}
         className="rounded-xl border border-[#d8ddd7] bg-white px-4 py-2.5 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]"
       >
         Download CSV
-      </button>
-      <button
-        type="button"
+      </FeatureUpgradeButton>
+      <FeatureUpgradeButton
+        feature="exports"
         onClick={() => window.print()}
         className="rounded-xl border border-[#d8ddd7] bg-white px-4 py-2.5 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]"
       >
         Save as PDF
-      </button>
+      </FeatureUpgradeButton>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { ApiError, type CountryCode } from "@paddle/paddle-node-sdk";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { paddleTiers } from "@/lib/billing/paddle-tiers";
+import type { BillingPeriod } from "@/lib/billing/plan-access";
 import {
   hasAuthenticatedCheckoutEmail,
   isAllowedPaddlePrice,
@@ -12,7 +13,7 @@ import {
   minorAmountToDecimalString,
   normalizePaddleCountryCode,
   previewQuotesMatch,
-  resolveMonthlyCheckoutTier,
+  resolveCheckoutTier,
 } from "@/lib/billing/paddle-checkout-validation";
 import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
 import { signPaddleCheckoutIdentity } from "@/lib/paddle/identity";
@@ -30,12 +31,16 @@ export async function createPaddleCheckoutTransaction(
     return { error: "Sign in to subscribe to a PITLO plan." };
   }
 
-  const tier = resolveMonthlyCheckoutTier(planKey, billingPeriod, paddleTiers);
+  if (billingPeriod !== "month" && billingPeriod !== "year") {
+    return { error: "This billing period is not available for checkout." };
+  }
+  const period: BillingPeriod = billingPeriod;
+  const tier = resolveCheckoutTier(planKey, period, paddleTiers);
   if (!tier || !isExpectedPreviewQuote(expectedQuote)) {
     return { error: "This plan is not available for checkout." };
   }
 
-  const priceId = tier.priceId;
+  const priceId = tier.priceId[period];
 
   const { data: existingSubscription, error: subscriptionError } = await supabase
     .from("subscriptions")
@@ -69,7 +74,8 @@ export async function createPaddleCheckoutTransaction(
     const allowedPrice = {
       id: priceId,
       productId: tier.productId,
-      amount: tier.monthlyPriceAmountUsd,
+      amount: tier.priceAmountUsd[period],
+      billingPeriod: period,
     };
     const price = await paddle.prices.get(priceId);
 

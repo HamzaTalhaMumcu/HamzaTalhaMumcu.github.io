@@ -7,6 +7,12 @@ import { isIP } from "node:net";
 import { createClient } from "@/lib/supabase/server";
 import { PLAN_LIMITS } from "@/lib/billing/config";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
+import {
+  filterCreativeContent,
+  hasPlanFeature,
+  type FeatureKey,
+  type PlanKey,
+} from "@/lib/billing/plan-access";
 
 type AnalysisResult = {
   summary: string;
@@ -43,6 +49,56 @@ type GeneratedInsights = {
 
 function clean(value: string | null | undefined) {
   return value?.trim() || "";
+}
+
+function variationFeature(style: string): FeatureKey | null {
+  if (style === "balanced") return "variationBalanced";
+  if (style === "direct-response") return "variationDirectResponse";
+  if (style === "educational") return "variationEducational";
+  if (style === "contrarian") return "variationContrarian";
+  return null;
+}
+
+function restrictGeneratedInsights(
+  generated: GeneratedInsights,
+  plan: PlanKey,
+): GeneratedInsights {
+  const canUseFullStrategy = hasPlanFeature(plan, "fullStrategy");
+  const canUseAdvancedPsychology = hasPlanFeature(plan, "advancedPsychologicalAngles");
+  const canUseProOutputs = hasPlanFeature(plan, "visualBriefs");
+  const canUseCompetitorAnalysis = hasPlanFeature(plan, "competitorAnalysis");
+  return {
+    analysis: {
+      ...generated.analysis,
+      competitorInsights: canUseCompetitorAnalysis
+        ? generated.analysis.competitorInsights ?? []
+        : [],
+    },
+    strategy: {
+      ...generated.strategy,
+      channels: canUseFullStrategy
+        ? generated.strategy.channels
+        : generated.strategy.channels.slice(0, 1),
+      messagingPillars: canUseFullStrategy
+        ? generated.strategy.messagingPillars
+        : generated.strategy.messagingPillars.slice(0, 1),
+      creativeDirections: canUseFullStrategy
+        ? generated.strategy.creativeDirections
+        : generated.strategy.creativeDirections.slice(0, 1),
+      adAngles: canUseFullStrategy
+        ? generated.strategy.adAngles
+        : generated.strategy.adAngles.slice(0, 1),
+      psychologicalAngles: canUseAdvancedPsychology
+        ? generated.strategy.psychologicalAngles
+        : generated.strategy.psychologicalAngles.slice(0, 1),
+      visualBrief: canUseProOutputs ? generated.strategy.visualBrief : "",
+      ugcScript: canUseProOutputs ? generated.strategy.ugcScript : "",
+    },
+    variants: generated.variants.map((variant) => ({
+      ...variant,
+      content: filterCreativeContent(variant.content, plan),
+    })),
+  };
 }
 
 function parseGeneratedContent(content: string): GeneratedInsights {
@@ -236,6 +292,28 @@ export async function generateProjectInsights(formData: FormData) {
     .eq("id", user.id)
     .maybeSingle();
   const activePlan = await resolvePaddleEntitledPlan(subscription);
+  const variationStyle = clean(String(formData.get("variation_style") ?? "")) || "balanced";
+  const requestedStyleFeature = variationFeature(variationStyle);
+  if (!requestedStyleFeature || !hasPlanFeature(activePlan, requestedStyleFeature)) {
+    throw new Error("This creative variation style requires a higher PITLO plan.");
+  }
+  const analysisMode = clean(String(formData.get("analysis_mode") ?? ""));
+  if (analysisMode === "competitors" && !hasPlanFeature(activePlan, "competitorAnalysis")) {
+    throw new Error("Competitor URL analysis requires the Pro plan or higher.");
+  }
+  if (analysisMode && analysisMode !== "competitors") {
+    throw new Error("This analysis mode is not available.");
+  }
+
+  const { data: project, error: projectError } = await supabase
+    .from("projects")
+    .select("name, product_url, product_description, ad_request, competitors")
+    .eq("id", projectId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (projectError || !project) throw new Error("Project could not be found.");
+
   const monthlyQuota = PLAN_LIMITS[activePlan].analyses;
   const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
     p_user_id: user.id,
@@ -249,26 +327,19 @@ export async function generateProjectInsights(formData: FormData) {
     throw new Error(`Your monthly AI analysis quota is full (${monthlyQuota} analyses). Please try again next month.`);
   }
 
-  const { data: project, error: projectError } = await supabase
-    .from("projects")
-    .select("name, product_url, product_description, ad_request, competitors")
-    .eq("id", projectId)
-    .eq("user_id", user.id)
-    .single();
-
-  if (projectError || !project) throw new Error("Project could not be found.");
-
   const pageText = await readProductPage(clean(project.product_url));
-  const competitorText = (await Promise.all((project.competitors ?? []).map(async (competitorUrl) => {
-    try {
-      return `${competitorUrl}\n${await readProductPage(competitorUrl)}`;
-    } catch (error) {
-      console.warn("Could not read competitor URL:", competitorUrl, error instanceof Error ? error.message : "unknown error");
-      return "";
-    }
-  }))).filter(Boolean).join("\n\n").slice(0, 20_000);
-  const variationStyle = clean(String(formData.get("variation_style") ?? "")) || "balanced";
-  const { analysis, strategy, variants } = await generateWithAi(apiKey, {
+  const competitorText = analysisMode === "competitors"
+    ? (await Promise.all((project.competitors ?? []).map(async (competitorUrl) => {
+        try {
+          return `${competitorUrl}\n${await readProductPage(competitorUrl)}`;
+        } catch (error) {
+          console.warn("Could not read competitor URL:", competitorUrl, error instanceof Error ? error.message : "unknown error");
+          return "";
+        }
+      }))).filter(Boolean).join("\n\n").slice(0, 20_000)
+    : "";
+  const useFullBrandBrain = hasPlanFeature(activePlan, "fullBrandBrain");
+  const generated = await generateWithAi(apiKey, {
     name: clean(project.name),
     url: clean(project.product_url),
     description: clean(project.product_description),
@@ -280,11 +351,12 @@ export async function generateProjectInsights(formData: FormData) {
       name: brand?.brand_name ?? "",
       description: brand?.brand_description ?? "",
       voice: brand?.brand_voice ?? "",
-      values: brand?.brand_values ?? "",
-      preferredWords: brand?.preferred_words ?? "",
-      avoidWords: brand?.avoid_words ?? "",
+      values: useFullBrandBrain ? brand?.brand_values ?? "" : "",
+      preferredWords: useFullBrandBrain ? brand?.preferred_words ?? "" : "",
+      avoidWords: useFullBrandBrain ? brand?.avoid_words ?? "" : "",
     },
   });
+  const { analysis, strategy, variants } = restrictGeneratedInsights(generated, activePlan);
 
   const { error: clearVariantsError } = await supabase.from("ad_variants").delete().eq("project_id", projectId).eq("user_id", user.id);
   if (clearVariantsError) throw new Error(clearVariantsError.message);
@@ -332,6 +404,9 @@ export async function generateMoreHooks(
     .eq("user_id", user.id)
     .maybeSingle();
   const activePlan = await resolvePaddleEntitledPlan(subscription);
+  if (!hasPlanFeature(activePlan, "additionalHookGeneration")) {
+    return { error: "Additional hook generation requires the Pro plan or higher." };
+  }
   const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
     p_user_id: user.id,
     p_limit: PLAN_LIMITS[activePlan].analyses,

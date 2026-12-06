@@ -1,7 +1,10 @@
+import type { BillingPeriod, PaidPlanKey } from "@/lib/billing/plan-access";
+
 export interface AllowedPaddlePrice {
   id: string;
   productId: string;
   amount: string;
+  billingPeriod: BillingPeriod;
 }
 
 export interface PaddlePriceSnapshot {
@@ -29,18 +32,22 @@ export interface ExpectedPreviewQuote {
   total: string;
 }
 
-export function resolveMonthlyCheckoutTier<
+export function resolveCheckoutTier<
   T extends {
-    key: string;
+    key: PaidPlanKey;
     productId: string;
-    monthlyPriceAmountUsd: string;
-    priceId: string;
+    priceAmountUsd: Record<BillingPeriod, string>;
+    priceId: Record<BillingPeriod, string>;
   },
->(planKey: string, billingPeriod: string, tiers: readonly T[]): T | null {
-  if (billingPeriod !== "month") return null;
+>(
+  planKey: string,
+  billingPeriod: string,
+  tiers: readonly T[],
+): T | null {
+  if (billingPeriod !== "month" && billingPeriod !== "year") return null;
 
   const tier = tiers.find((candidate) => candidate.key === planKey);
-  if (!tier?.productId || !tier.priceId) return null;
+  if (!tier?.productId || !tier.priceId[billingPeriod]) return null;
   return tier;
 }
 
@@ -69,45 +76,62 @@ export function isAllowedPaddlePrice(
 function hasExpectedPriceConfiguration(
   price: PaddlePriceSnapshot,
   allowed: AllowedPaddlePrice,
+  requireSevenDayTrial = true,
 ): boolean {
+  const expectedTrial = price.trialPeriod;
+  const hasSevenDayTrial = Boolean(
+    expectedTrial &&
+    typeof expectedTrial === "object" &&
+    "interval" in expectedTrial &&
+    expectedTrial.interval === "day" &&
+    "frequency" in expectedTrial &&
+    expectedTrial.frequency === 7,
+  );
   return (
     price.id === allowed.id &&
     price.productId === allowed.productId &&
     price.unitPrice?.currencyCode === "USD" &&
     price.unitPrice.amount === allowed.amount &&
-    price.billingCycle?.interval === "month" &&
+    price.billingCycle?.interval === allowed.billingPeriod &&
     price.billingCycle.frequency === 1 &&
-    price.trialPeriod === null
+    (!requireSevenDayTrial || hasSevenDayTrial)
   );
 }
 
 export function resolveConfiguredSubscriptionTier<
   T extends {
-    key: string;
+    key: PaidPlanKey;
     productId: string;
-    monthlyPriceAmountUsd: string;
-    priceId: string;
+    priceAmountUsd: Record<BillingPeriod, string>;
+    priceId: Record<BillingPeriod, string>;
   },
 >(
   items: readonly PaddleSubscriptionPriceItem[],
   tiers: readonly T[],
-): T | null {
+): { tier: T; billingPeriod: BillingPeriod; priceId: string } | null {
   if (items.length !== 1 || items[0].quantity !== 1 || !items[0].price) {
     return null;
   }
 
   const price = items[0].price;
-  return (
-    tiers.find(
-      (tier) =>
-        Boolean(tier.productId && tier.priceId) &&
+  for (const tier of tiers) {
+    for (const billingPeriod of ["month", "year"] as const) {
+      const priceId = tier.priceId[billingPeriod];
+      if (
+        tier.productId &&
+        priceId &&
         hasExpectedPriceConfiguration(price, {
-          id: tier.priceId,
+          id: priceId,
           productId: tier.productId,
-          amount: tier.monthlyPriceAmountUsd,
-        }),
-    ) ?? null
-  );
+          amount: tier.priceAmountUsd[billingPeriod],
+          billingPeriod,
+        }, false)
+      ) {
+        return { tier, billingPeriod, priceId };
+      }
+    }
+  }
+  return null;
 }
 
 export function isExpectedPreviewQuote(

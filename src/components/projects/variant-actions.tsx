@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { generateMoreHooks } from "@/lib/actions/analysis";
+import { FeatureUpgradeButton } from "@/components/billing/plan-upgrade-provider";
 
 const initialState: { error?: string; success?: string } = {};
 
@@ -22,9 +23,9 @@ export function VariantActions({
           ["aggressive", "Make it aggressive"],
           ["soft", "Make it soft/storytelling"],
         ].map(([mode, label]) => (
-          <button key={mode} type="submit" name="mode" value={mode} disabled={pending} className="rounded-lg border border-[#d8ddd7] px-3 py-1.5 text-xs font-semibold text-[#647068] hover:border-[#e45b35] hover:text-[#e45b35] disabled:opacity-50">
+          <FeatureUpgradeButton key={mode} feature="additionalHookGeneration" type="submit" name="mode" value={mode} disabled={pending} className="rounded-lg border border-[#d8ddd7] px-3 py-1.5 text-xs font-semibold text-[#647068] hover:border-[#e45b35] hover:text-[#e45b35] disabled:opacity-50">
             {pending ? "Generating..." : label}
-          </button>
+          </FeatureUpgradeButton>
         ))}
       </div>
       <input type="hidden" name="project_id" value={projectId} />

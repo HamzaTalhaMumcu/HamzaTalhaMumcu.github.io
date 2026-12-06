@@ -6,55 +6,98 @@ import {
   type PaddleEventData,
 } from "@paddle/paddle-js";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { paddleTiers, type Tier } from "@/lib/billing/paddle-tiers";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPaddleCheckoutTransaction } from "@/lib/actions/paddle-checkout";
+import {
+  PLAN_BENEFITS,
+  PLAN_LABELS,
+  PLAN_ORDER,
+  type BillingPeriod,
+  type PaidPlanKey,
+} from "@/lib/billing/plan-access";
+import { paddleTiers } from "@/lib/billing/paddle-tiers";
+import { usePlanUpgrade } from "@/components/billing/plan-upgrade-provider";
 
-interface PricingPageProps {
+type Props = {
   clientToken: string;
-  environment: "production";
+  environment: string;
   countryCode?: string;
+  customerEmail: string | null;
+  isAuthenticated: boolean;
+  hasActiveSubscription: boolean;
+};
+
+type PriceQuote = {
+  formattedPrice: string;
+  currencyCode: string;
+  checkoutTotal: string;
+};
+
+function isSevenDayTrial(value: unknown) {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      "interval" in value &&
+      value.interval === "day" &&
+      "frequency" in value &&
+      value.frequency === 7,
+  );
 }
 
 export function PricingPage({
   clientToken,
   environment,
   countryCode,
-}: PricingPageProps) {
+  customerEmail,
+  isAuthenticated,
+  hasActiveSubscription,
+}: Props) {
   const [paddle, setPaddle] = useState<Paddle | null>(null);
   const paddleRef = useRef<Paddle | null>(null);
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("month");
+  const [priceResult, setPriceResult] = useState<{
+    period: BillingPeriod;
+    prices: Record<string, PriceQuote>;
+  } | null>(null);
+  const [priceError, setPriceError] = useState<{
+    period: BillingPeriod;
+    message: string;
+  } | null>(null);
+  const [paddleError, setPaddleError] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [pendingPlan, setPendingPlan] = useState<PaidPlanKey | null>(null);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const checkoutPendingRef = useRef(false);
   const checkoutQuoteRef = useRef<{
     priceId: string;
     currencyCode: string;
     total: string;
   } | null>(null);
-  const [previewResult, setPreviewResult] = useState<{
-    key: string;
-    totals: Record<string, string>;
-    rawTotals: Record<string, string>;
-    currencyCode: string;
-    matchesTargetPrices: boolean;
-  } | null>(null);
-  const [priceErrorKey, setPriceErrorKey] = useState<string | null>(null);
-  const [checkoutError, setCheckoutError] = useState("");
-  const pricePreviewKey = `${environment}:${countryCode ?? ""}`;
-  const formattedTotals =
-    previewResult?.key === pricePreviewKey ? previewResult.totals : {};
-  const priceError = priceErrorKey === pricePreviewKey;
-  const previewMatchesTargetPrices =
-    previewResult?.key === pricePreviewKey &&
-    previewResult.matchesTargetPrices &&
-    !priceError;
-  const previewQuote =
-    previewResult?.key === pricePreviewKey ? previewResult : null;
-  const catalogReady = paddleTiers.every(
-    (tier) => Boolean(tier.productId && tier.priceId),
+  const { currentPlan, requestPlanUpgrade } = usePlanUpgrade();
+  const tokenReady =
+    environment === "production" && clientToken.startsWith("live_");
+
+  const priceIds = useMemo(
+    () => paddleTiers.map((tier) => tier.priceId[billingPeriod]),
+    [billingPeriod],
   );
+  const catalogReady = paddleTiers.every(
+    (tier) =>
+      Boolean(tier.productId) &&
+      Boolean(tier.priceId[billingPeriod]) &&
+      Boolean(tier.priceAmountUsd[billingPeriod]),
+  );
+  const prices =
+    priceResult?.period === billingPeriod ? priceResult.prices : {};
+  const currentPriceError =
+    priceError?.period === billingPeriod ? priceError.message : "";
 
   useEffect(() => {
+    if (!tokenReady) return;
+    let active = true;
     initializePaddle({
       token: clientToken,
-      environment,
+      environment: "production",
       eventCallback: (event: PaddleEventData) => {
         const quote = checkoutQuoteRef.current;
         if (event.data && quote) {
@@ -65,118 +108,146 @@ export function PricingPage({
             event.data.items.length === 1 &&
             item?.price_id === quote.priceId &&
             item.quantity === 1;
-
           if (!matchesQuote) {
             paddleRef.current?.Checkout.close();
             checkoutQuoteRef.current = null;
-            setCheckoutError(
-              "The checkout price changed. Close checkout and refresh the pricing page before trying again.",
-            );
-            return;
+            setCheckoutOpen(false);
+            setCheckoutError("The Paddle Checkout price changed. Refresh the page before trying again.");
           }
         }
-
         if (event.name === "checkout.closed") {
           checkoutQuoteRef.current = null;
+          setCheckoutOpen(false);
         }
       },
-    }).then((instance) => {
-      if (instance) {
-        paddleRef.current = instance;
-        setPaddle(instance);
-      }
-    });
-  }, [clientToken, environment]);
+    })
+      .then((instance) => {
+        if (active && instance) {
+          paddleRef.current = instance;
+          setPaddle(instance);
+        }
+      })
+      .catch(() => {
+        if (active) setPaddleError("Paddle Checkout could not be initialized.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [clientToken, tokenReady]);
 
   useEffect(() => {
     if (!paddle || !catalogReady) return;
-
-    let cancelled = false;
-    const priceIds = paddleTiers.map((tier) => tier.priceId);
-
+    let active = true;
     paddle
       .PricePreview({
         items: priceIds.map((priceId) => ({ priceId, quantity: 1 })),
-        ...(countryCode
-          ? { address: { countryCode } }
-          : {}),
+        ...(countryCode ? { address: { countryCode } } : {}),
       })
       .then((preview) => {
-        if (cancelled) return;
-
-        const totals: Record<string, string> = {};
-        const rawTotals: Record<string, string> = {};
-        preview.data.details.lineItems.forEach((lineItem) => {
-          if (lineItem.price.id) {
-            totals[lineItem.price.id] = lineItem.formattedTotals.total;
-            rawTotals[lineItem.price.id] = lineItem.totals.total;
+        if (!active) return;
+        if (preview.data.details.lineItems.length !== paddleTiers.length) {
+          setPriceError({
+            period: billingPeriod,
+            message: "Paddle returned an incomplete price preview.",
+          });
+          return;
+        }
+        const result: Record<string, PriceQuote> = {};
+        for (const tier of paddleTiers) {
+          const priceId = tier.priceId[billingPeriod];
+          const lineItem = preview.data.details.lineItems.find(
+            (item) => item.price.id === priceId,
+          );
+          const valid =
+            lineItem?.price.productId === tier.productId &&
+            lineItem.price.unitPrice.currencyCode === "USD" &&
+            lineItem.price.unitPrice.amount === tier.priceAmountUsd[billingPeriod] &&
+            lineItem.price.billingCycle?.interval === billingPeriod &&
+            lineItem.price.billingCycle.frequency === 1 &&
+            isSevenDayTrial(lineItem.price.trialPeriod);
+          if (!valid || !lineItem) {
+            setPriceError({
+              period: billingPeriod,
+              message:
+                "The Paddle catalog does not match the selected plans, billing period, and 7-day trial.",
+            });
+            return;
           }
-        });
-        const matchesTargetPrices = paddleTiers.every((tier) => {
-          const item = preview.data.details.lineItems.find(
-            (lineItem) =>             lineItem.price.id === tier.priceId,
-          );
-          return (
-            item !== undefined &&
-            item.price.billingCycle?.interval === "month" &&
-            item.price.billingCycle.frequency === 1 &&
-            item.price.trialPeriod === null &&
-            item.price.unitPrice.currencyCode === "USD" &&
-            item.price.unitPrice.amount === tier.monthlyPriceAmountUsd
-          );
-        });
-        setPreviewResult({
-          key: pricePreviewKey,
-          totals,
-          rawTotals,
-          currencyCode: preview.data.currencyCode,
-          matchesTargetPrices,
-        });
-        setPriceErrorKey(null);
+          result[priceId] = {
+            formattedPrice: lineItem.formattedUnitTotals.total,
+            currencyCode: preview.data.currencyCode,
+            checkoutTotal: lineItem.totals.total,
+          };
+        }
+        setPriceResult({ period: billingPeriod, prices: result });
+        setPriceError(null);
       })
       .catch(() => {
-        if (!cancelled) setPriceErrorKey(pricePreviewKey);
+        if (active) {
+          setPriceError({
+            period: billingPeriod,
+            message: "Paddle could not load localized plan prices.",
+          });
+        }
       });
-
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, [paddle, countryCode, catalogReady, pricePreviewKey]);
+  }, [billingPeriod, catalogReady, countryCode, paddle, priceIds]);
 
-  const subscribe = async (tier: Tier) => {
-    if (!paddle || !previewQuote) return;
-
+  async function subscribe(plan: PaidPlanKey) {
+    const tier = paddleTiers.find((candidate) => candidate.key === plan);
+    if (!tier) return;
+    if (hasActiveSubscription) {
+      if (PLAN_ORDER.indexOf(plan) > PLAN_ORDER.indexOf(currentPlan)) {
+        requestPlanUpgrade(plan);
+      } else {
+        setCheckoutError(
+          plan === currentPlan
+            ? "This is your current plan. Manage your subscription from your profile."
+            : "Choose a plan above your current subscription to upgrade.",
+        );
+      }
+      return;
+    }
+    if (!isAuthenticated) {
+      setCheckoutError("Sign in or create an account before subscribing.");
+      return;
+    }
+    const priceId = tier.priceId[billingPeriod];
+    const quote = prices[priceId];
+    if (!paddle || !quote || checkoutPendingRef.current || checkoutOpen) return;
+    checkoutPendingRef.current = true;
+    setPendingPlan(plan);
     setCheckoutError("");
-    const priceId = tier.priceId;
-    const expectedTotal = previewQuote.rawTotals[priceId];
-    if (!expectedTotal) {
-      setCheckoutError("The displayed price could not be verified. Please refresh and try again.");
-      return;
-    }
-    const result = await createPaddleCheckoutTransaction(tier.key, "month", {
-      currencyCode: previewQuote.currencyCode,
-      total: expectedTotal,
-    });
-    const transactionId = result.transactionId;
-    if (
-      !transactionId ||
-      !result.checkoutQuote ||
-      !result.priceId ||
-      !result.customerEmail
-    ) {
-      setCheckoutError(result.error ?? "Checkout could not be started. Please try again.");
-      return;
-    }
-
     try {
+      const result = await createPaddleCheckoutTransaction(
+        plan,
+        billingPeriod,
+        { currencyCode: quote.currencyCode, total: quote.checkoutTotal },
+      );
+      if (
+        !result.transactionId ||
+        !result.checkoutQuote ||
+        !result.priceId ||
+        !result.customerEmail
+      ) {
+        setCheckoutError(result.error ?? "Checkout could not be started.");
+        return;
+      }
+      const checkoutEmail = result.customerEmail || customerEmail;
+      if (!checkoutEmail) {
+        setCheckoutError("Sign in with an email address before subscribing.");
+        return;
+      }
       checkoutQuoteRef.current = {
         priceId: result.priceId,
         ...result.checkoutQuote,
       };
       paddle.Checkout.open({
-        transactionId,
+        transactionId: result.transactionId,
         customer: {
-          email: result.customerEmail,
+          email: checkoutEmail,
           ...(result.countryCode
             ? { address: { countryCode: result.countryCode } }
             : {}),
@@ -187,117 +258,134 @@ export function PricingPage({
           successUrl: `${window.location.origin}/welcome`,
         },
       });
+      setCheckoutOpen(true);
     } catch {
       checkoutQuoteRef.current = null;
-      setCheckoutError("Checkout could not be opened. Please try again.");
+      setCheckoutOpen(false);
+      setCheckoutError("Checkout could not be started. Please try again.");
+    } finally {
+      checkoutPendingRef.current = false;
+      setPendingPlan(null);
     }
-  };
+  }
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-5 py-12 sm:px-6 sm:py-16">
+    <main className="mx-auto min-h-screen max-w-7xl px-5 py-12 sm:px-6 sm:py-16">
       <header className="text-center">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">
-          Simple pricing
-        </p>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Simple pricing</p>
         <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
           Plans for your advertising workflow.
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#647068]">
-          Compare monthly plans with clear usage limits. The price shown is
-          localized by Paddle and confirmed in checkout before you subscribe.
+          Start free, then upgrade when your workflow needs more room. Paddle previews localized prices and confirms the 7-day trial before checkout.
         </p>
-        <p className="mt-3 text-sm font-medium text-[#647068]">
-          Billed monthly · Cancel future renewals from your account
-        </p>
+        <div className="mx-auto mt-6 grid max-w-sm grid-cols-2 rounded-xl bg-[#f1f1ec] p-1">
+          {(["month", "year"] as const).map((period) => (
+            <button
+              key={period}
+              type="button"
+              onClick={() => setBillingPeriod(period)}
+              aria-pressed={billingPeriod === period}
+              className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${
+                billingPeriod === period
+                  ? "bg-white text-[#17201b] shadow-sm"
+                  : "text-[#647068]"
+              }`}
+            >
+              {period === "month" ? "Monthly" : "Yearly"}
+            </button>
+          ))}
+        </div>
       </header>
 
-      {(!catalogReady || priceError || !previewMatchesTargetPrices) && (
+      {(!tokenReady || !catalogReady || currentPriceError || paddleError) && (
         <p role="status" className="mt-6 rounded-xl border border-[#e4e7e2] bg-white px-4 py-3 text-center text-sm text-[#647068]">
-          Checkout is temporarily unavailable while the Paddle catalog is
-          configured for these monthly prices and terms.
+          Paid plans are temporarily unavailable while the Paddle catalog and checkout are configured. The Free plan remains available.
         </p>
       )}
+      {currentPriceError && <p role="alert" className="mt-3 text-center text-sm text-[#b44325]">{currentPriceError}</p>}
+      {paddleError && <p role="alert" className="mt-3 text-center text-sm text-[#b44325]">{paddleError}</p>}
       {checkoutError && (
         <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-700">
           {checkoutError}
         </p>
       )}
 
-      <section className="mt-10 grid gap-5 lg:grid-cols-3">
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="flex flex-col rounded-[1.75rem] border border-[#e4e7e2] bg-white p-6 shadow-sm">
+          <h2 className="text-2xl font-semibold">Free</h2>
+          <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">Explore PITLO and start creating product-led advertising.</p>
+          <div className="mt-6 min-h-16">
+            <p className="text-4xl font-semibold tracking-tight">$0</p>
+            <p className="mt-1 text-sm text-[#647068]">forever · no payment information</p>
+          </div>
+          <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[#334038]">
+            {PLAN_BENEFITS.free.map((benefit) => <li key={benefit}>✓ {benefit}</li>)}
+          </ul>
+          <Link href={isAuthenticated ? "/dashboard" : "/signup"} className="mt-7 block w-full rounded-xl border border-[#d8ddd7] px-4 py-3.5 text-center text-sm font-semibold text-[#334038] hover:border-[#e45b35]">
+            {isAuthenticated ? "Go to dashboard" : "Start free"}
+          </Link>
+        </article>
         {paddleTiers.map((tier, index) => {
-          const priceId = tier.priceId;
-          const formattedTotal = formattedTotals[priceId];
-          const displayedPrice = previewMatchesTargetPrices
-            ? formattedTotal
-            : null;
-
+          const priceId = tier.priceId[billingPeriod];
+          const quote = prices[priceId];
+          const isCurrent =
+            hasActiveSubscription && currentPlan === tier.key;
+          const isBelowCurrent =
+            hasActiveSubscription &&
+            PLAN_ORDER.indexOf(tier.key) < PLAN_ORDER.indexOf(currentPlan);
           return (
-            <article
-              key={tier.name}
-              className={`flex flex-col rounded-[1.75rem] border p-6 shadow-sm ${
-                index === 1
-                  ? "border-[#e45b35] bg-[#fffaf7]"
-                  : "border-[#e4e7e2] bg-white"
-              }`}
-            >
-              {index === 1 && (
-                <p className="mb-4 self-start rounded-full bg-[#f0e5d8] px-3 py-1 text-xs font-semibold text-[#a14a36]">
-                  Most popular
-                </p>
-              )}
-              <h2 className="text-2xl font-semibold">{tier.name}</h2>
-              <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">
-                {tier.description}
-              </p>
+            <article key={tier.key} className={`flex flex-col rounded-[1.75rem] border p-6 shadow-sm ${index === 1 ? "border-[#e45b35] bg-[#fffaf7]" : "border-[#e4e7e2] bg-white"}`}>
+              {index === 1 && <p className="mb-4 self-start rounded-full bg-[#f0e5d8] px-3 py-1 text-xs font-semibold text-[#a14a36]">Most popular</p>}
+              <h2 className="text-2xl font-semibold">{PLAN_LABELS[tier.key]}</h2>
+              <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">{tier.description}</p>
               <div className="mt-6 min-h-16">
-                {displayedPrice ? (
-                  <p className="text-4xl font-semibold tracking-tight">
-                    {displayedPrice}
-                  </p>
-                ) : (
-                  <p className="text-lg text-[#8b968d]">
-                    {catalogReady && !priceError && !previewResult
-                      ? "Loading price…"
-                      : "Price unavailable"}
-                  </p>
-                )}
-                <p className="mt-1 text-sm text-[#647068]">per month</p>
+                <p className="text-4xl font-semibold tracking-tight">
+                  {quote?.formattedPrice ?? "Price unavailable"}
+                </p>
+                <p className="mt-1 text-sm text-[#647068]">per {billingPeriod === "month" ? "month" : "year"}</p>
+                <p className="mt-1 text-xs font-medium text-[#327044]">
+                  {quote ? "7-day free trial" : "Trial terms pending Paddle verification"}
+                </p>
               </div>
               <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[#334038]">
-                {tier.features.map((feature) => (
-                  <li key={feature}>✓ {feature}</li>
-                ))}
+                {PLAN_BENEFITS[tier.key].map((benefit) => <li key={benefit}>✓ {benefit}</li>)}
               </ul>
               <button
                 type="button"
                 disabled={
-                  !paddle ||
-                  !tier.productId ||
-                  !priceId ||
-                  !previewMatchesTargetPrices ||
-                  !formattedTotal
+                  (!hasActiveSubscription && (!paddle || !quote)) ||
+                  pendingPlan === tier.key ||
+                  checkoutOpen ||
+                  isCurrent ||
+                  isBelowCurrent
                 }
-                onClick={() => void subscribe(tier)}
-                className="mt-7 w-full rounded-xl bg-[#17201b] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:cursor-wait disabled:opacity-60"
+                onClick={() => void subscribe(tier.key)}
+                className="mt-7 w-full rounded-xl bg-[#17201b] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Subscribe
+                {pendingPlan === tier.key
+                  ? "Starting checkout…"
+                  : isCurrent
+                    ? "Current plan"
+                    : isBelowCurrent
+                      ? "Below current plan"
+                      : hasActiveSubscription
+                        ? "Upgrade plan"
+                        : "Subscribe"}
               </button>
             </article>
           );
         })}
       </section>
+
       <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-6 text-[#647068]">
-        Subscriptions renew monthly unless cancelled. Any applicable taxes,
-        and the next charge date are shown by Paddle before payment.{" "}
+        Paid subscriptions renew according to the selected billing period unless cancelled. Paddle displays applicable taxes and confirms the amount and billing date before payment.{" "}
         <Link href="/terms" className="font-medium underline">Terms of Service</Link>{" "}
         and <Link href="/refunds" className="font-medium underline">Refund Policy</Link>.
       </p>
-      {checkoutError && checkoutError.includes("Sign in") && (
+      {!isAuthenticated && (
         <p className="mt-3 text-center text-sm text-[#647068]">
-          <Link href="/login?next=%2Fpricing" className="font-semibold underline">
-            Sign in
-          </Link>{" "}
-          to subscribe.
+          <Link href="/login?next=%2Fpricing" className="font-semibold underline">Sign in</Link> before subscribing.
         </p>
       )}
     </main>

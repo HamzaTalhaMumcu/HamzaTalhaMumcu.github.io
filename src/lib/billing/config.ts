@@ -1,5 +1,5 @@
 export const PLAN_LIMITS = {
-  free: { analyses: 10, projects: 3 },
+  free: { analyses: 3, projects: 1 },
   starter: { analyses: 50, projects: 20 },
   pro: { analyses: 200, projects: Number.POSITIVE_INFINITY },
   x: { analyses: 1000, projects: Number.POSITIVE_INFINITY },

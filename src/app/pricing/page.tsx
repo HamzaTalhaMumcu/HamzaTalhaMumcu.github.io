@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { PricingPage } from "@/components/pricing/pricing-page";
+import { PlanUpgradeProvider } from "@/components/billing/plan-upgrade-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { normalizePaddleCountryCode } from "@/lib/billing/paddle-checkout-validation";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Pricing Plans",
@@ -12,41 +15,47 @@ export const metadata: Metadata = {
 };
 
 export default async function PricingRoute() {
-  const environment = process.env.NEXT_PUBLIC_PADDLE_ENV?.trim();
-  const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim();
-
-  if (environment !== "production" || !clientToken?.startsWith("live_")) {
-    return (
-      <>
-        <main className="mx-auto min-h-screen max-w-3xl px-5 py-16 sm:px-6">
-          <h1 className="text-4xl font-semibold tracking-tight">
-            Plans for your advertising workflow.
-          </h1>
-          <p
-            role="status"
-            className="mt-6 rounded-xl border border-[#e4e7e2] bg-white px-4 py-4 text-[#647068]"
-          >
-            Subscriptions are temporarily unavailable while our payment system
-            is being configured. Please try again later.
-          </p>
-        </main>
-        <SiteFooter />
-      </>
-    );
-  }
-
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: subscription } = user
+    ? await supabase
+        .from("subscriptions")
+        .select("plan_id, status, cancelled, provider_subscription_id")
+        .eq("user_id", user.id)
+        .maybeSingle()
+    : { data: null };
+  const currentPlan = await resolvePaddleEntitledPlan(subscription);
+  const hasActiveSubscription = Boolean(
+    subscription?.provider_subscription_id &&
+      !subscription.cancelled &&
+      ["active", "trialing", "past_due"].includes(subscription.status),
+  );
   const requestHeaders = await headers();
   const countryCode = normalizePaddleCountryCode(
     requestHeaders.get("x-vercel-ip-country"),
   );
+  const environment = process.env.NEXT_PUBLIC_PADDLE_ENV?.trim() ?? "";
+  const clientToken = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() ?? "";
 
   return (
     <>
-      <PricingPage
+      <PlanUpgradeProvider
+        currentPlan={currentPlan}
+        customerEmail={user?.email ?? null}
+        hasActiveSubscription={hasActiveSubscription}
+        environment={environment}
         clientToken={clientToken}
-        environment="production"
-        countryCode={countryCode || undefined}
-      />
+        countryCode={countryCode}
+      >
+        <PricingPage
+          clientToken={clientToken}
+          environment={environment}
+          countryCode={countryCode}
+          customerEmail={user?.email ?? null}
+          isAuthenticated={Boolean(user)}
+          hasActiveSubscription={hasActiveSubscription}
+        />
+      </PlanUpgradeProvider>
       <SiteFooter />
     </>
   );

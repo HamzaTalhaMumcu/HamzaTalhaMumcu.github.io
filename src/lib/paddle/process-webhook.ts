@@ -137,9 +137,9 @@ async function handleSubscription(event: SubscriptionEvent) {
     p_user_id: userId,
     p_customer_id: event.data.customerId,
     p_status: event.data.status,
-    p_plan_id: tier.key,
+    p_plan_id: tier.tier.key,
     p_price_id: tier.priceId,
-    p_product_id: tier.productId,
+    p_product_id: tier.tier.productId,
     p_scheduled_change_action: event.data.scheduledChange?.action ?? null,
     p_scheduled_change_effective_at:
       event.data.scheduledChange?.effectiveAt ?? null,

@@ -52,10 +52,11 @@ export async function createProject(formData: FormData) {
   const productUrlValue = value(formData, "product_url");
   if (!productUrlValue) throw new Error("Product URL is required.");
   const productUrl = validateProductUrl(productUrlValue);
-  const [{ count }, { data: subscription }] = await Promise.all([
+  const [{ count, error: countError }, { data: subscription }] = await Promise.all([
     supabase.from("projects").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.from("subscriptions").select("plan_id, status, cancelled, provider_subscription_id").eq("user_id", user.id).maybeSingle(),
   ]);
+  if (countError) throw new Error("Could not verify the current project limit.");
   const activePlan = await resolvePaddleEntitledPlan(subscription);
   if ((count ?? 0) >= PLAN_LIMITS[activePlan].projects) {
     throw new Error(`Your ${activePlan} plan allows up to ${PLAN_LIMITS[activePlan].projects} projects.`);
