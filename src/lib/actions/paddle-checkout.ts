@@ -17,6 +17,13 @@ import {
 } from "@/lib/billing/paddle-checkout-validation";
 import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
 import { signPaddleCheckoutIdentity } from "@/lib/paddle/identity";
+import {
+  createDiagnosticPaddleTransaction,
+  getDiagnosticPaddlePrice,
+  previewDiagnosticPaddleTransaction,
+  runPaddleCheckoutDiagnosticStage,
+  startPaddleApiRootDiagnostics,
+} from "@/lib/paddle/paddle-diagnostics";
 
 export async function createPaddleCheckoutTransaction(
   planKey: string,
@@ -30,6 +37,7 @@ export async function createPaddleCheckoutTransaction(
   if (!user || !hasAuthenticatedCheckoutEmail(user.email)) {
     return { error: "Sign in to subscribe to a PITLO plan." };
   }
+  const userEmail = user.email;
 
   if (billingPeriod !== "month" && billingPeriod !== "year") {
     return { error: "This billing period is not available for checkout." };
@@ -71,13 +79,18 @@ export async function createPaddleCheckoutTransaction(
     const customerIpAddress =
       forwardedIp && isIP(forwardedIp) !== 0 ? forwardedIp : undefined;
     const paddle = getPaddleInstance();
+    startPaddleApiRootDiagnostics();
     const allowedPrice = {
       id: priceId,
       productId: tier.productId,
       amount: tier.priceAmountUsd[period],
       billingPeriod: period,
     };
-    const price = await paddle.prices.get(priceId);
+    const price = await runPaddleCheckoutDiagnosticStage(
+      "price_lookup",
+      () => paddle.prices.get(priceId),
+      () => getDiagnosticPaddlePrice(priceId),
+    );
 
     if (!isAllowedPaddlePrice(price, allowedPrice)) {
       return {
@@ -85,13 +98,23 @@ export async function createPaddleCheckoutTransaction(
       };
     }
 
-    const transactionPreview = await paddle.transactions.preview({
-      items: [{ priceId, quantity: 1 }],
-      ...(countryCode
-        ? { address: { countryCode: countryCode as CountryCode } }
-        : {}),
-      ...(customerIpAddress ? { customerIpAddress } : {}),
-    });
+    const transactionPreview = await runPaddleCheckoutDiagnosticStage(
+      "transaction_preview",
+      () =>
+        paddle.transactions.preview({
+          items: [{ priceId, quantity: 1 }],
+          ...(countryCode
+            ? { address: { countryCode: countryCode as CountryCode } }
+            : {}),
+          ...(customerIpAddress ? { customerIpAddress } : {}),
+        }),
+      () =>
+        previewDiagnosticPaddleTransaction({
+          priceId,
+          countryCode,
+          customerIpAddress,
+        }),
+    );
     const transactionTotal = transactionPreview.details.totals.total;
     const previewCurrencyCode = transactionPreview.currencyCode;
     const previewPrice = transactionPreview.items[0]?.price;
@@ -117,15 +140,28 @@ export async function createPaddleCheckoutTransaction(
       return { error: "Checkout could not verify the displayed price. Please try again." };
     }
 
-    const transaction = await paddle.transactions.create({
-      items: [{ priceId, quantity: 1 }],
-      currencyCode: previewCurrencyCode,
-      customData: {
-        userId: user.id,
-        userEmail: user.email,
-        identitySignature: signPaddleCheckoutIdentity(user.id, user.email),
-      },
-    });
+    const identitySignature = signPaddleCheckoutIdentity(user.id, userEmail);
+    const transaction = await runPaddleCheckoutDiagnosticStage(
+      "transaction_create",
+      () =>
+        paddle.transactions.create({
+          items: [{ priceId, quantity: 1 }],
+          currencyCode: previewCurrencyCode,
+          customData: {
+            userId: user.id,
+            userEmail,
+            identitySignature,
+          },
+        }),
+      () =>
+        createDiagnosticPaddleTransaction({
+          priceId,
+          currencyCode: previewCurrencyCode,
+          userId: user.id,
+          userEmail,
+          identitySignature,
+        }),
+    );
 
     if (
       transaction.currencyCode !== previewCurrencyCode ||
@@ -140,7 +176,7 @@ export async function createPaddleCheckoutTransaction(
     return {
       transactionId: transaction.id,
       priceId,
-      customerEmail: user.email,
+      customerEmail: userEmail,
       countryCode,
       checkoutQuote: {
         currencyCode: previewCurrencyCode,
@@ -149,7 +185,9 @@ export async function createPaddleCheckoutTransaction(
     };
   } catch (error) {
     if (error instanceof ApiError) {
-      console.error("Paddle checkout transaction failed:", error.code);
+      if (process.env.PADDLE_API_DIAGNOSTICS !== "true") {
+        console.error("Paddle checkout transaction failed:", error.code);
+      }
       return { error: "Checkout could not be started. Please try again." };
     }
     console.error("Paddle checkout transaction failed.");
