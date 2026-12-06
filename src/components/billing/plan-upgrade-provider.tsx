@@ -33,7 +33,10 @@ import {
   previewPaddleSubscriptionUpgrade,
 } from "@/lib/actions/paddle-plan-upgrade";
 import { createPaddleCheckoutTransaction } from "@/lib/actions/paddle-checkout";
-import { minorAmountToDecimalString } from "@/lib/billing/paddle-checkout-validation";
+import {
+  isSevenDayTrial,
+  minorAmountToDecimalString,
+} from "@/lib/billing/paddle-checkout-validation";
 
 type PreviewPrice = {
   key: string;
@@ -84,17 +87,6 @@ const FEATURE_LABELS: Record<FeatureKey, string> = {
   advancedCapabilities: "Advanced plan capabilities",
   projectCreation: "Additional project capacity",
 };
-
-function isSevenDayTrial(value: unknown) {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      "interval" in value &&
-      value.interval === "day" &&
-      "frequency" in value &&
-      value.frequency === 7,
-  );
-}
 
 function formatProration(amount: string, currencyCode: string) {
   const decimal = minorAmountToDecimalString(amount, currencyCode);

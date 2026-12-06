@@ -32,6 +32,16 @@ export interface ExpectedPreviewQuote {
   total: string;
 }
 
+export function isSevenDayTrial(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+
+  const trial = value as Record<string, unknown>;
+  return (
+    (trial.interval === "day" && trial.frequency === 7) ||
+    (trial.interval === "week" && trial.frequency === 1)
+  );
+}
+
 export function resolveCheckoutTier<
   T extends {
     key: PaidPlanKey;
@@ -78,15 +88,6 @@ function hasExpectedPriceConfiguration(
   allowed: AllowedPaddlePrice,
   requireSevenDayTrial = true,
 ): boolean {
-  const expectedTrial = price.trialPeriod;
-  const hasSevenDayTrial = Boolean(
-    expectedTrial &&
-    typeof expectedTrial === "object" &&
-    "interval" in expectedTrial &&
-    expectedTrial.interval === "day" &&
-    "frequency" in expectedTrial &&
-    expectedTrial.frequency === 7,
-  );
   return (
     price.id === allowed.id &&
     price.productId === allowed.productId &&
@@ -94,7 +95,7 @@ function hasExpectedPriceConfiguration(
     price.unitPrice.amount === allowed.amount &&
     price.billingCycle?.interval === allowed.billingPeriod &&
     price.billingCycle.frequency === 1 &&
-    (!requireSevenDayTrial || hasSevenDayTrial)
+    (!requireSevenDayTrial || isSevenDayTrial(price.trialPeriod))
   );
 }
 

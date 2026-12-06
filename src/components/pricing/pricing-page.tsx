@@ -17,6 +17,7 @@ import {
 } from "@/lib/billing/plan-access";
 import { paddleTiers } from "@/lib/billing/paddle-tiers";
 import { usePlanUpgrade } from "@/components/billing/plan-upgrade-provider";
+import { isSevenDayTrial } from "@/lib/billing/paddle-checkout-validation";
 
 type Props = {
   clientToken: string;
@@ -32,17 +33,6 @@ type PriceQuote = {
   currencyCode: string;
   checkoutTotal: string;
 };
-
-function isSevenDayTrial(value: unknown) {
-  return Boolean(
-    value &&
-      typeof value === "object" &&
-      "interval" in value &&
-      value.interval === "day" &&
-      "frequency" in value &&
-      value.frequency === 7,
-  );
-}
 
 export function PricingPage({
   clientToken,

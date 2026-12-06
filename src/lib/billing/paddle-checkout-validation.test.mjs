@@ -4,6 +4,7 @@ import {
   hasAuthenticatedCheckoutEmail,
   isAllowedPaddlePrice,
   isExpectedPreviewQuote,
+  isSevenDayTrial,
   minorAmountToDecimalString,
   normalizePaddleCountryCode,
   previewQuotesMatch,
@@ -96,6 +97,26 @@ test("accepts each configured plan price only with the exact seven-day trial", (
   });
 });
 
+test("accepts both Paddle representations of a seven-day trial", () => {
+  assert.equal(isSevenDayTrial({ interval: "day", frequency: 7 }), true);
+  assert.equal(isSevenDayTrial({ interval: "week", frequency: 1 }), true);
+});
+
+test("rejects absent, invalid, and non-seven-day trial periods", () => {
+  for (const trial of [
+    null,
+    undefined,
+    {},
+    { interval: "day", frequency: 6 },
+    { interval: "week", frequency: 2 },
+    { interval: "month", frequency: 1 },
+    { interval: "day", frequency: "7" },
+    "7 days",
+  ]) {
+    assert.equal(isSevenDayTrial(trial), false);
+  }
+});
+
 test("rejects an incorrect amount, currency, billing interval, trial, status, product, or ID", () => {
   const { price, allowed } = priceFor(0);
   const invalidPrices = [
@@ -103,7 +124,10 @@ test("rejects an incorrect amount, currency, billing interval, trial, status, pr
     { ...price, unitPrice: { ...price.unitPrice, currencyCode: "EUR" } },
     { ...price, billingCycle: { interval: "year", frequency: 1 } },
     { ...price, trialPeriod: null },
-    { ...price, trialPeriod: { interval: "week", frequency: 1 } },
+    { ...price, trialPeriod: { interval: "day", frequency: 6 } },
+    { ...price, trialPeriod: { interval: "week", frequency: 2 } },
+    { ...price, trialPeriod: { interval: "month", frequency: 1 } },
+    { ...price, trialPeriod: { interval: "day", frequency: "7" } },
     { ...price, trialPeriod: { interval: "day", frequency: 14 } },
     { ...price, status: "archived" },
     { ...price, productId: "pro_other" },
