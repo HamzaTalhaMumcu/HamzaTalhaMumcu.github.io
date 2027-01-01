@@ -4,10 +4,19 @@ on:
   push:
     branches:
       - main
+      - test/supabase-migrations-cli-20270101
     paths:
       - "supabase/config.toml"
       - "supabase/migrations/**"
       - ".github/workflows/supabase-migrations.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - ".github/workflows/supabase-migrations.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,11 +35,52 @@ jobs:
         with:
           version: 3.2.0
 
-      - name: Validate CLI configuration
+      - name: Validate CLI, PostgreSQL major version, and migration sequence
         run: |
           test "$(supabase --version)" = "3.2.0"
           test -f supabase/config.toml
-          test -n "$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print -quit)"
+          awk '/^\[db\]/{in_db=1;next}/^\[/{in_db=0}in_db && /^major_version = 15$/{found=1}END{exit !found}' supabase/config.toml
+          files=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)
+          test -n "$files"
+          versions=$(printf '%s\n' "$files" | sed -E 's/^([0-9]{4})_.*/\1/')
+          test "$versions" = "$(printf '%s\n' "$versions" | sort -u)"
+          expected=1
+          for version in $versions; do
+            test "$((10#$version))" -eq "$expected"
+            expected=$((expected + 1))
+          done
+
+      - name: Start clean local Supabase stack
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/supabase-start.log"
+          if supabase start --debug >"$log" 2>&1; then
+            echo "Local Supabase started."
+          else
+            status=$?
+            echo "::error::Supabase startup failed; sanitized diagnostics follow."
+            grep -Eo 'DbSetupError|DBConnection.ConnectionError|role "[^"]+" does not exist|FATAL: password authentication failed for user "[^"]+"|error running container: exit [0-9]+|connection not available and request was dropped from queue after [0-9]+ms' "$log" | sort -u || true
+            exit "$status"
+          fi
+
+      - name: Apply all migrations from zero
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/supabase-reset.log"
+          if supabase db reset >"$log" 2>&1; then
+            echo "All local migrations applied."
+          else
+            status=$?
+            echo "::error::Local migration reset failed; sanitized diagnostics follow."
+            grep -Eo 'MigrationApplyError|DbSetupError|ResetLocalDbNotRunningError|migration [0-9]{4}_[A-Za-z0-9_-]+|relation "[^"]+" does not exist|syntax error at or near "[^"]+"' "$log" | sort -u || true
+            exit "$status"
+          fi
+
+      - name: Stop local Supabase
+        if: always()
+        run: |
+          supabase stop --no-backup >/dev/null 2>&1 || true
+          rm -f "$RUNNER_TEMP/supabase-start.log" "$RUNNER_TEMP/supabase-reset.log"
 
   deploy:
     needs: validate
