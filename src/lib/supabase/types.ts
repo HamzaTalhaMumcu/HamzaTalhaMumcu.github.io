@@ -219,8 +219,20 @@ export type Database = {
         Relationships: [];
       };
       processed_webhooks: {
-        Row: { event_id: string; processed_at: string };
-        Insert: { event_id: string; processed_at?: string };
+        Row: {
+          event_id: string;
+          processed_at: string | null;
+          status: "processing" | "processed";
+          claimed_at: string | null;
+          claim_token: string | null;
+        };
+        Insert: {
+          event_id: string;
+          processed_at?: string | null;
+          status?: "processing" | "processed";
+          claimed_at?: string | null;
+          claim_token?: string | null;
+        };
         Update: Partial<Database["public"]["Tables"]["processed_webhooks"]["Insert"]>;
         Relationships: [];
       };
@@ -392,6 +404,53 @@ export type Database = {
       consume_ai_generation: {
         Args: { p_user_id: string; p_limit?: number };
         Returns: boolean;
+      };
+      save_project_insights: {
+        Args: {
+          p_project_id: string;
+          p_user_id: string;
+          p_analysis: unknown;
+          p_strategy: unknown;
+          p_variants: unknown;
+        };
+        Returns: boolean;
+      };
+      save_hook_variants: {
+        Args: {
+          p_project_id: string;
+          p_user_id: string;
+          p_variants: unknown;
+        };
+        Returns: boolean;
+      };
+      create_draft_campaign: {
+        Args: {
+          p_project_id: string;
+          p_user_id: string;
+          p_name: string;
+        };
+        Returns: string;
+      };
+      claim_processed_webhook: {
+        Args: { p_event_id: string };
+        Returns: Array<{
+          outcome: string;
+          claim_token: string | null;
+        }>;
+      };
+      complete_processed_webhook: {
+        Args: {
+          p_event_id: string;
+          p_claim_token: string;
+        };
+        Returns: boolean;
+      };
+      release_processed_webhook: {
+        Args: {
+          p_event_id: string;
+          p_claim_token: string;
+        };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

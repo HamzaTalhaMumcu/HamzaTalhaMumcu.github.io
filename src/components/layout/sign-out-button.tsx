@@ -10,5 +10,5 @@ export function SignOutButton() {
     router.push("/");
     router.refresh();
   }
-  return <button onClick={signOut} className="text-sm font-medium text-[#647068] hover:text-[#17201b]">Log out</button>;
+  return <button onClick={signOut} className="text-sm font-medium text-[var(--pitlo-muted)] hover:text-[var(--pitlo-ink)]">Log out</button>;
 }

@@ -1,12 +1,12 @@
 "use client";
 
-import {
-  initializePaddle,
-  type Paddle,
-  type PaddleEventData,
-} from "@paddle/paddle-js";
+import type { Paddle } from "@paddle/paddle-js";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  initializePaddleClient,
+  subscribePaddleEvents,
+} from "@/lib/paddle/client";
 import { createPaddleCheckoutTransaction } from "@/lib/actions/paddle-checkout";
 import {
   PLAN_BENEFITS,
@@ -85,45 +85,44 @@ export function PricingPage({
   useEffect(() => {
     if (!tokenReady) return;
     let active = true;
-    initializePaddle({
+    initializePaddleClient({
       token: clientToken,
-      environment: "production",
-      eventCallback: (event: PaddleEventData) => {
-        const quote = checkoutQuoteRef.current;
-        if (event.data && quote) {
-          const item = event.data.items[0];
-          const matchesQuote =
-            event.data.currency_code === quote.currencyCode &&
-            String(event.data.totals.total) === quote.total &&
-            event.data.items.length === 1 &&
-            item?.price_id === quote.priceId &&
-            item.quantity === 1;
-          if (!matchesQuote) {
-            paddleRef.current?.Checkout.close();
-            checkoutQuoteRef.current = null;
-            setCheckoutOpen(false);
-            setCheckoutError("The Paddle Checkout price changed. Refresh the page before trying again.");
-          }
-        }
-        if (event.name === "checkout.closed") {
-          checkoutQuoteRef.current = null;
-          setCheckoutOpen(false);
-        }
-      },
-    })
-      .then((instance) => {
-        if (active && instance) {
-          paddleRef.current = instance;
-          setPaddle(instance);
-        }
-      })
-      .catch(() => {
-        if (active) setPaddleError("Paddle Checkout could not be initialized.");
-      });
+      environment,
+    }).then((instance) => {
+      if (active && instance) {
+        paddleRef.current = instance;
+        setPaddle(instance);
+      } else if (active) {
+        setPaddleError("Paddle Checkout could not be initialized.");
+      }
+    });
     return () => {
       active = false;
     };
-  }, [clientToken, tokenReady]);
+  }, [clientToken, environment, tokenReady]);
+
+  useEffect(() => subscribePaddleEvents((event) => {
+    const quote = checkoutQuoteRef.current;
+    if (event.data && quote) {
+      const item = event.data.items[0];
+      const matchesQuote =
+        event.data.currency_code === quote.currencyCode &&
+        String(event.data.totals.total) === quote.total &&
+        event.data.items.length === 1 &&
+        item?.price_id === quote.priceId &&
+        item.quantity === 1;
+      if (!matchesQuote) {
+        paddleRef.current?.Checkout.close();
+        checkoutQuoteRef.current = null;
+        setCheckoutOpen(false);
+        setCheckoutError("The Paddle Checkout price changed. Refresh the page before trying again.");
+      }
+    }
+    if (event.name === "checkout.closed") {
+      checkoutQuoteRef.current = null;
+      setCheckoutOpen(false);
+    }
+  }), []);
 
   useEffect(() => {
     if (!paddle || !catalogReady) return;
@@ -260,16 +259,16 @@ export function PricingPage({
   }
 
   return (
-    <main className="mx-auto min-h-screen max-w-7xl px-5 py-12 sm:px-6 sm:py-16">
-      <header className="text-center">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Simple pricing</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+    <main className="pitlo-pricing pitlo-app-page mx-auto min-h-screen max-w-7xl px-5 py-12 sm:px-6 sm:py-16">
+      <header className="border-b border-[#c9c7bd] pb-8">
+        <p className="pitlo-kicker">Plans &amp; billing</p>
+        <h1 className="pitlo-display mt-3 max-w-3xl text-4xl leading-tight sm:text-5xl">
           Plans for your advertising workflow.
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#647068]">
+        <p className="mt-4 max-w-2xl text-base leading-7 text-[#5f625a]">
           Start free, then upgrade when your workflow needs more room. Paddle previews localized prices and confirms the 7-day trial before checkout.
         </p>
-        <div className="mx-auto mt-6 grid max-w-sm grid-cols-2 rounded-xl bg-[#f1f1ec] p-1">
+        <div className="mt-6 grid max-w-sm grid-cols-2 border border-[#c9c7bd] bg-[#f2f0e8] p-1">
           {(["month", "year"] as const).map((period) => (
             <button
               key={period}
@@ -278,8 +277,8 @@ export function PricingPage({
               aria-pressed={billingPeriod === period}
               className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${
                 billingPeriod === period
-                  ? "bg-white text-[#17201b] shadow-sm"
-                  : "text-[#647068]"
+                  ? "bg-[var(--pitlo-ink)] text-white"
+                  : "text-[#5f625a]"
               }`}
             >
               {period === "month" ? "Monthly" : "Yearly"}
@@ -289,30 +288,30 @@ export function PricingPage({
       </header>
 
       {(!tokenReady || !catalogReady || currentPriceError || paddleError) && (
-        <p role="status" className="mt-6 rounded-xl border border-[#e4e7e2] bg-white px-4 py-3 text-center text-sm text-[#647068]">
+        <p role="status" className="mt-6 rounded-xl border border-[var(--pitlo-line)] bg-white px-4 py-3 text-center text-sm text-[var(--pitlo-muted)]">
           Paid plans are temporarily unavailable while the Paddle catalog and checkout are configured. The Free plan remains available.
         </p>
       )}
-      {currentPriceError && <p role="alert" className="mt-3 text-center text-sm text-[#b44325]">{currentPriceError}</p>}
-      {paddleError && <p role="alert" className="mt-3 text-center text-sm text-[#b44325]">{paddleError}</p>}
+      {currentPriceError && <p role="alert" className="mt-3 text-center text-sm text-[var(--pitlo-error-ink)]">{currentPriceError}</p>}
+      {paddleError && <p role="alert" className="mt-3 text-center text-sm text-[var(--pitlo-error-ink)]">{paddleError}</p>}
       {checkoutError && (
         <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-700">
           {checkoutError}
         </p>
       )}
 
-      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="flex flex-col rounded-[1.75rem] border border-[#e4e7e2] bg-white p-6 shadow-sm">
+      <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="flex flex-col rounded-[1.75rem] border border-[var(--pitlo-line)] bg-white p-6 shadow-sm">
           <h2 className="text-2xl font-semibold">Free</h2>
-          <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">Explore PITLO and start creating product-led advertising.</p>
+          <p className="mt-2 min-h-12 text-sm leading-6 text-[var(--pitlo-muted)]">Explore PITLO and start creating product-led advertising.</p>
           <div className="mt-6 min-h-16">
             <p className="text-4xl font-semibold tracking-tight">$0</p>
-            <p className="mt-1 text-sm text-[#647068]">forever · no payment information</p>
+            <p className="mt-1 text-sm text-[var(--pitlo-muted)]">forever · no payment information</p>
           </div>
-          <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[#334038]">
+          <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[var(--pitlo-ink)]">
             {PLAN_BENEFITS.free.map((benefit) => <li key={benefit}>✓ {benefit}</li>)}
           </ul>
-          <Link href={isAuthenticated ? "/dashboard" : "/signup"} className="mt-7 block w-full rounded-xl border border-[#d8ddd7] px-4 py-3.5 text-center text-sm font-semibold text-[#334038] hover:border-[#e45b35]">
+          <Link href={isAuthenticated ? "/dashboard" : "/signup"} className="mt-7 block w-full rounded-xl border border-[var(--pitlo-stone)] px-4 py-3.5 text-center text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]">
             {isAuthenticated ? "Go to dashboard" : "Start free"}
           </Link>
         </article>
@@ -325,20 +324,20 @@ export function PricingPage({
             hasActiveSubscription &&
             PLAN_ORDER.indexOf(tier.key) < PLAN_ORDER.indexOf(currentPlan);
           return (
-            <article key={tier.key} className={`flex flex-col rounded-[1.75rem] border p-6 shadow-sm ${index === 1 ? "border-[#e45b35] bg-[#fffaf7]" : "border-[#e4e7e2] bg-white"}`}>
-              {index === 1 && <p className="mb-4 self-start rounded-full bg-[#f0e5d8] px-3 py-1 text-xs font-semibold text-[#a14a36]">Most popular</p>}
+            <article key={tier.key} className={`flex flex-col rounded-[1.75rem] border p-6 shadow-sm ${index === 1 ? "border-[var(--pitlo-clay-ink)] bg-[var(--pitlo-paper)]" : "border-[var(--pitlo-line)] bg-white"}`}>
+              {index === 1 && <p className="mb-4 self-start rounded-full bg-[var(--pitlo-warm)] px-3 py-1 text-xs font-semibold text-[var(--pitlo-clay-ink)]">Most popular</p>}
               <h2 className="text-2xl font-semibold">{PLAN_LABELS[tier.key]}</h2>
-              <p className="mt-2 min-h-12 text-sm leading-6 text-[#647068]">{tier.description}</p>
+              <p className="mt-2 min-h-12 text-sm leading-6 text-[var(--pitlo-muted)]">{tier.description}</p>
               <div className="mt-6 min-h-16">
                 <p className="text-4xl font-semibold tracking-tight">
                   {quote?.formattedPrice ?? "Price unavailable"}
                 </p>
-                <p className="mt-1 text-sm text-[#647068]">per {billingPeriod === "month" ? "month" : "year"}</p>
-                <p className="mt-1 text-xs font-medium text-[#327044]">
+                <p className="mt-1 text-sm text-[var(--pitlo-muted)]">per {billingPeriod === "month" ? "month" : "year"}</p>
+                <p className="mt-1 text-xs font-medium text-[var(--pitlo-olive-ink)]">
                   {quote ? "7-day free trial" : "Trial terms pending Paddle verification"}
                 </p>
               </div>
-              <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[#334038]">
+              <ul className="mt-6 flex-1 space-y-3 border-t border-[#edf0ec] pt-5 text-sm text-[var(--pitlo-ink)]">
                 {PLAN_BENEFITS[tier.key].map((benefit) => <li key={benefit}>✓ {benefit}</li>)}
               </ul>
               <button
@@ -351,7 +350,7 @@ export function PricingPage({
                   isBelowCurrent
                 }
                 onClick={() => void subscribe(tier.key)}
-                className="mt-7 w-full rounded-xl bg-[#17201b] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-7 w-full rounded-xl bg-[var(--pitlo-ink)] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {pendingPlan === tier.key
                   ? "Starting checkout…"
@@ -368,13 +367,13 @@ export function PricingPage({
         })}
       </section>
 
-      <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-6 text-[#647068]">
+      <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-6 text-[var(--pitlo-muted)]">
         Paid subscriptions renew according to the selected billing period unless cancelled. Paddle displays applicable taxes and confirms the amount and billing date before payment.{" "}
         <Link href="/terms" className="font-medium underline">Terms of Service</Link>{" "}
         and <Link href="/refunds" className="font-medium underline">Refund Policy</Link>.
       </p>
       {!isAuthenticated && (
-        <p className="mt-3 text-center text-sm text-[#647068]">
+        <p className="mt-3 text-center text-sm text-[var(--pitlo-muted)]">
           <Link href="/login?next=%2Fpricing" className="font-semibold underline">Sign in</Link> before subscribing.
         </p>
       )}

@@ -2,5 +2,49 @@ import Link from "next/link";
 import { AuthForm } from "@/components/auth/auth-form";
 
 export default function SignupPage() {
-  return <main className="flex min-h-screen items-center justify-center bg-[#f1f3ee] px-4 py-6 sm:px-10 sm:py-10"><div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl shadow-[#17201b]/10 dark:border-neutral-800 lg:min-h-[calc(100vh-5rem)] lg:rounded-[2rem] lg:grid-cols-[1fr_0.9fr]"><section className="relative hidden overflow-hidden bg-[#17201b] p-10 text-white lg:flex lg:flex-col lg:justify-between"><div className="absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-[#e45b35]/20 blur-3xl" /><div className="relative"><Link href="/" className="text-xl font-bold tracking-tight">PITLO<span className="text-[#e45b35]">.</span></Link><p className="mt-24 max-w-md text-sm font-semibold uppercase tracking-[0.2em] text-[#f0a084]">A clearer way to market</p><h2 className="mt-5 max-w-lg text-5xl font-semibold leading-[1.05] tracking-[-0.04em]">Your best ideas deserve better ads.</h2><p className="mt-6 max-w-md text-base leading-7 text-[#c7d0c9]">PITLO helps you move from a product URL to a focused advertising strategy in minutes.</p></div><div className="relative rounded-2xl border border-white/10 bg-white/5 p-5 text-sm text-[#c7d0c9]">“Clarity over noise.”<span className="mt-2 block text-xs text-[#9caea2]">— Your new creative starting point</span></div></section><section className="flex w-full items-center justify-center px-6 py-8 sm:px-12 sm:py-10 lg:px-16"><div className="w-full max-w-md"><Link href="/" className="text-xl font-bold tracking-tight lg:hidden">PITLO<span className="text-[#e45b35]">.</span></Link><div className="mt-8 rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm dark:border-neutral-800 lg:mt-0"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Start free</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Start with a project.</h1><p className="mt-3 text-[#647068]">Create your workspace and turn your product into a plan.</p><div className="mt-8"><AuthForm mode="signup" /></div><p className="mt-8 text-center text-sm text-[#647068]">Already have an account? <Link href="/login" className="font-semibold text-[#e45b35]">Log in</Link></p></div></div></section></div></main>;
+  return (
+    <main className="pitlo-auth-shell">
+      <div className="pitlo-auth-layout">
+        <aside className="pitlo-auth-aside">
+          <div>
+            <Link href="/" className="text-xl font-bold tracking-tight">
+              PITLO<span className="text-[#d95d38]">.</span>
+            </Link>
+            <p className="pitlo-kicker mt-24">A working space for marketers</p>
+            <h2 className="pitlo-display mt-5 max-w-lg text-5xl leading-[1.05]">
+              Turn product knowledge into a stronger first draft.
+            </h2>
+            <p className="mt-6 max-w-md text-base leading-7 text-[#c9c7bd]">
+              Start with what you know about the product. Build an audience,
+              strategy, and creative direction from there.
+            </p>
+          </div>
+          <p className="border-t border-white/20 pt-5 text-sm text-[#c9c7bd]">
+            PITLO / Advertising &amp; business operations
+          </p>
+        </aside>
+        <section className="pitlo-auth-content">
+          <div className="pitlo-auth-panel">
+            <Link href="/" className="mb-8 inline-flex text-xl font-bold tracking-tight lg:hidden">
+              PITLO<span className="text-[#d95d38]">.</span>
+            </Link>
+            <p className="pitlo-kicker">Start free</p>
+            <h1 className="mt-3 text-4xl leading-tight">Start with a project.</h1>
+            <p className="mt-3 text-sm leading-6 text-[#5f625a]">
+              Create an account and give your product a place to begin.
+            </p>
+            <div className="mt-8">
+              <AuthForm mode="signup" />
+            </div>
+            <p className="mt-8 border-t border-[#d9d7cd] pt-5 text-center text-sm text-[#5f625a]">
+              Already have an account?{" "}
+              <Link href="/login" className="font-semibold text-[var(--pitlo-ink)] underline decoration-[#d95d38] underline-offset-4">
+                Log in
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }

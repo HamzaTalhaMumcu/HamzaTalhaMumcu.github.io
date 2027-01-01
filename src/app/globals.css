@@ -3,15 +3,405 @@
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-ink: var(--pitlo-ink);
+  --color-ivory: var(--pitlo-ivory);
+  --color-clay: var(--pitlo-clay);
+  --color-stone: var(--pitlo-stone);
+  --color-olive: var(--pitlo-olive);
+}
+
+:root {
+  color-scheme: light;
+  --pitlo-ink: #191b18;
+  --pitlo-ivory: #f2f0e8;
+  --pitlo-clay: #d95d38;
+  --pitlo-clay-ink: #913d27;
+  --pitlo-clay-hover: #7d321e;
+  --pitlo-stone: #c9c7bd;
+  --pitlo-olive: #74785c;
+  --pitlo-olive-ink: #505340;
+  --pitlo-clay-light: #f0a084;
+  --pitlo-muted: #5f625a;
+  --pitlo-line: #d9d7cd;
+  --pitlo-paper: #faf9f5;
+  --pitlo-warm: #f5e4dc;
+  --pitlo-success-bg: #e7e8df;
+  --pitlo-success-ink: #4c503a;
+  --pitlo-error-bg: #fff0eb;
+  --pitlo-error-ink: #9c3e25;
 }
 
 * {
   box-sizing: border-box;
 }
 
-body {
-  background: #f7f7f5;
-  color: #17201b;
+html {
+  scroll-behavior: smooth;
 }
 
-button, a { transition: all 150ms ease; }
+body {
+  background: var(--pitlo-ivory);
+  color: var(--pitlo-ink);
+}
+
+a,
+button {
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+:is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--pitlo-clay-ink);
+  outline-offset: 3px;
+}
+
+.pitlo-display {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.pitlo-kicker {
+  color: var(--pitlo-clay-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.pitlo-card {
+  border: 1px solid var(--pitlo-line);
+  border-radius: 0.8rem;
+  background: var(--pitlo-paper);
+  box-shadow: 0 1px 2px rgb(25 27 24 / 4%);
+}
+
+.pitlo-primary-button {
+  display: inline-flex;
+  min-height: 2.85rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--pitlo-ink);
+  border-radius: 0.45rem;
+  background: var(--pitlo-ink);
+  padding: 0.65rem 1rem;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pitlo-primary-button:hover {
+  border-color: var(--pitlo-clay-hover);
+  background: var(--pitlo-clay-hover);
+}
+
+.pitlo-primary-button:focus-visible,
+.pitlo-auth-aside :is(a, button):focus-visible,
+.pitlo-marketing > section:last-of-type :is(a, button):focus-visible,
+footer :is(a, button):focus-visible {
+  outline-color: var(--pitlo-clay-light);
+}
+
+.pitlo-secondary-button {
+  display: inline-flex;
+  min-height: 2.85rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--pitlo-stone);
+  border-radius: 0.45rem;
+  background: transparent;
+  padding: 0.65rem 1rem;
+  color: var(--pitlo-ink);
+  font-size: 0.875rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.pitlo-secondary-button:hover {
+  border-color: var(--pitlo-ink);
+  background: white;
+}
+
+.pitlo-app-shell {
+  min-height: 100vh;
+  background: var(--pitlo-ivory);
+}
+
+.pitlo-app-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 40;
+  display: flex;
+  width: 15rem;
+  flex-direction: column;
+  border-right: 1px solid var(--pitlo-line);
+  background: var(--pitlo-paper);
+  padding: 1.5rem 1rem;
+}
+
+.pitlo-app-main {
+  min-width: 0;
+  margin-left: 15rem;
+}
+
+.pitlo-app-topbar {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--pitlo-line);
+  background: rgb(250 249 245 / 92%);
+  padding: 0 2rem;
+}
+
+.pitlo-app-page {
+  width: min(100%, 88rem);
+  margin-inline: auto;
+  padding: 2rem;
+}
+
+.pitlo-app-page--narrow {
+  width: min(100%, 68rem);
+}
+
+.pitlo-app-page h1,
+.pitlo-app-page h2,
+.pitlo-app-page h3,
+.pitlo-marketing h1,
+.pitlo-marketing h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.pitlo-marketing > section:last-of-type {
+  background: var(--pitlo-ink);
+  color: var(--pitlo-ivory);
+}
+
+.pitlo-marketing > section:last-of-type :is(p, h2) {
+  color: var(--pitlo-ivory);
+}
+
+.pitlo-marketing > section:last-of-type a {
+  border-color: var(--pitlo-clay-ink);
+  background: var(--pitlo-clay-ink);
+  color: white;
+}
+
+.pitlo-marketing > section:last-of-type a:hover {
+  border-color: var(--pitlo-ivory);
+  background: var(--pitlo-ivory);
+  color: var(--pitlo-ink);
+}
+
+.pitlo-project-workspace > section {
+  border: 1px solid var(--pitlo-line);
+  border-radius: 0.8rem;
+  box-shadow: none;
+}
+
+.pitlo-project-workspace :is(article, section section) {
+  border-radius: 0.65rem;
+}
+
+.pitlo-project-workspace :is([class~="rounded-2xl"], [class~="rounded-3xl"]) {
+  border-radius: 0.7rem;
+}
+
+.pitlo-app-main button,
+.pitlo-auth-layout button,
+.pitlo-auth-single button {
+  border-radius: 0.45rem;
+}
+
+.pitlo-profile-page > section {
+  border: 1px solid var(--pitlo-line);
+  border-radius: 0.8rem;
+  box-shadow: none;
+}
+
+.pitlo-pricing article {
+  border-radius: 0.7rem;
+  box-shadow: none;
+}
+
+.pitlo-pricing :is(button, a) {
+  border-radius: 0.4rem;
+}
+
+.pitlo-legal-page {
+  background: var(--pitlo-ivory);
+}
+
+.pitlo-legal-page h1,
+.pitlo-legal-page h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.pitlo-legal-page :is(a, h1, h2) {
+  color: var(--pitlo-ink);
+}
+
+.pitlo-auth-shell {
+  min-height: 100vh;
+  background: var(--pitlo-ivory);
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.pitlo-auth-layout {
+  display: grid;
+  width: min(100%, 82rem);
+  min-height: min(54rem, calc(100vh - 5rem));
+  margin: 0 auto;
+  border: 1px solid var(--pitlo-line);
+  background: var(--pitlo-paper);
+}
+
+.pitlo-auth-aside {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--pitlo-ink);
+  padding: clamp(2rem, 5vw, 4.5rem);
+  color: var(--pitlo-ivory);
+}
+
+.pitlo-auth-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+.pitlo-auth-panel {
+  width: 100%;
+  max-width: 29rem;
+  border-top: 3px solid var(--pitlo-clay);
+  padding: 2rem 0 0;
+}
+
+.pitlo-auth-single {
+  width: min(100%, 30rem);
+  border-top: 3px solid var(--pitlo-clay);
+  background: var(--pitlo-paper);
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+}
+
+form :is(input:not([type="hidden"]), select, textarea) {
+  border-color: var(--pitlo-stone);
+  border-radius: 0.45rem;
+  color: var(--pitlo-ink);
+}
+
+form :is(input:not([type="hidden"]), select, textarea)::placeholder {
+  color: #74766f;
+  opacity: 1;
+}
+
+.pitlo-auth-content h1,
+.pitlo-auth-single h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.pitlo-auth-aside .pitlo-kicker,
+.pitlo-marketing [aria-label="Illustrative preview of a campaign workspace"] .pitlo-kicker {
+  color: var(--pitlo-clay-light);
+}
+
+.pitlo-app-sidebar > p,
+.pitlo-app-sidebar .font-mono {
+  color: var(--pitlo-olive-ink);
+}
+
+.pitlo-nav-link {
+  display: flex;
+  min-height: 2.7rem;
+  align-items: center;
+  gap: 0.7rem;
+  border-left: 2px solid transparent;
+  padding: 0.55rem 0.7rem;
+  color: var(--pitlo-muted);
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.pitlo-nav-link:hover,
+.pitlo-nav-link:focus-visible {
+  border-left-color: var(--pitlo-clay);
+  background: var(--pitlo-ivory);
+  color: var(--pitlo-ink);
+}
+
+.pitlo-app-main :is(input:not([type="hidden"]), select, textarea):focus {
+  border-color: var(--pitlo-clay);
+}
+
+.pitlo-app-main :is(input:not([type="hidden"]), select, textarea):focus-visible {
+  outline: 3px solid var(--pitlo-clay-ink);
+  outline-offset: 2px;
+}
+
+[role="alert"] {
+  color: var(--pitlo-error-ink);
+}
+
+[role="status"] {
+  color: var(--pitlo-success-ink);
+}
+
+@media (max-width: 767px) {
+  .pitlo-app-sidebar {
+    display: none;
+  }
+
+  .pitlo-app-main {
+    margin-left: 0;
+  }
+
+  .pitlo-app-topbar {
+    min-height: 4rem;
+    padding-inline: 1rem;
+  }
+
+  .pitlo-app-page {
+    padding: 1.35rem 1rem 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pitlo-auth-layout {
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  }
+
+  .pitlo-auth-aside {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

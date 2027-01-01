@@ -2,8 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
 import { createClient } from "@/lib/supabase/server";
 import { PLAN_LIMITS } from "@/lib/billing/config";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
@@ -13,6 +11,7 @@ import {
   type FeatureKey,
   type PlanKey,
 } from "@/lib/billing/plan-access";
+import { readPublicHtmlPage } from "@/lib/security/public-url";
 
 type AnalysisResult = {
   summary: string;
@@ -122,90 +121,6 @@ function parseGeneratedContent(content: string): GeneratedInsights {
   }
 }
 
-function isPrivateIp(address: string) {
-  const normalized = address.toLowerCase().replace(/^\[|\]$/g, "");
-  if (isIP(normalized) === 4) {
-    const octets = normalized.split(".").map(Number);
-    const [first, second] = octets;
-    return first === 0 || first === 10 || first === 127 || first >= 224
-      || (first === 100 && second >= 64 && second <= 127)
-      || (first === 169 && second === 254)
-      || (first === 172 && second >= 16 && second <= 31)
-      || (first === 192 && (second === 0 || second === 168))
-      || (first === 198 && (second === 18 || second === 19))
-      || (first === 203 && second === 0);
-  }
-  if (isIP(normalized) === 6) {
-    return normalized === "::" || normalized === "::1"
-      || normalized.startsWith("fc") || normalized.startsWith("fd")
-      || normalized.startsWith("fe8") || normalized.startsWith("fe9")
-      || normalized.startsWith("fea") || normalized.startsWith("feb")
-      || normalized.startsWith("ff")
-      || normalized.startsWith("::ffff:127.")
-      || normalized.startsWith("::ffff:10.")
-      || normalized.startsWith("::ffff:192.168.");
-  }
-  return true;
-}
-
-async function validatePublicUrl(value: string) {
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(value);
-  } catch {
-    throw new Error("Product URL is not valid.");
-  }
-  if (parsedUrl.protocol !== "https:") throw new Error("Product URL must use HTTPS.");
-  if (parsedUrl.username || parsedUrl.password || parsedUrl.port) throw new Error("Product URL must not contain credentials or a custom port.");
-  const addresses = isIP(parsedUrl.hostname)
-    ? [parsedUrl.hostname]
-    : (await lookup(parsedUrl.hostname, { all: true })).map(({ address }) => address);
-  if (!addresses.length || addresses.some(isPrivateIp)) throw new Error("Product URL must point to a public host.");
-  return parsedUrl;
-}
-
-async function readProductPage(url: string) {
-  let parsedUrl = await validatePublicUrl(url);
-  let response: Response | undefined;
-  for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-    response = await fetch(parsedUrl, {
-      cache: "no-store",
-      redirect: "manual",
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (![301, 302, 303, 307, 308].includes(response.status)) break;
-    const location = response.headers.get("location");
-    if (!location || redirectCount === 3) throw new Error("The product page redirected too many times.");
-    parsedUrl = await validatePublicUrl(new URL(location, parsedUrl).toString());
-  }
-  if (!response) throw new Error("The product page could not be fetched.");
-  if (!response.ok) throw new Error("The product page could not be fetched. Check the URL and try again.");
-  if (!(response.headers.get("content-type") || "").includes("text/html")) {
-    throw new Error("The product URL does not contain an HTML page.");
-  }
-  const contentLength = Number(response.headers.get("content-length"));
-  if (Number.isFinite(contentLength) && contentLength > 250_000) {
-    throw new Error("The product page is too large to analyze.");
-  }
-  const reader = response.body?.getReader();
-  if (!reader) throw new Error("The product page returned an empty response.");
-  const decoder = new TextDecoder();
-  let html = "";
-  while (html.length < 250_000) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    html += decoder.decode(value, { stream: true });
-  }
-  await reader.cancel();
-  return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<noscript[\s\S]*?<\/noscript>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 8_000);
-}
-
 async function generateWithAi(apiKey: string, product: { name: string; url: string; description: string; adRequest: string; pageText: string; competitorText: string; variationStyle: string; brandContext: Record<string, string> }) {
   const configuredModel = clean(process.env.AI_MODEL) || "gemini-2.5-flash-lite";
   const models = Array.from(new Set([
@@ -249,8 +164,7 @@ Never produce generic academic slogans such as "Market with confidence" or "Clar
   }
 
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("AI provider request failed:", response.status, detail.slice(0, 500));
+    console.error("AI provider request failed:", response.status);
     if (response.status === 401 || response.status === 403) {
       throw new Error("The Gemini API key is invalid or is not authorized for this model.");
     }
@@ -315,25 +229,17 @@ export async function generateProjectInsights(formData: FormData) {
   if (projectError || !project) throw new Error("Project could not be found.");
 
   const monthlyQuota = PLAN_LIMITS[activePlan].analyses;
-  const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
-    p_user_id: user.id,
-    p_limit: monthlyQuota,
-  });
-  if (quotaError) {
-    console.error("AI quota check failed:", quotaError.message);
-    throw new Error("The AI usage quota could not be checked. Apply the Supabase migrations.");
-  }
-  if (!quotaAvailable) {
-    throw new Error(`Your monthly AI analysis quota is full (${monthlyQuota} analyses). Please try again next month.`);
-  }
-
-  const pageText = await readProductPage(clean(project.product_url));
+  const pageText = await readPublicHtmlPage(clean(project.product_url));
   const competitorText = analysisMode === "competitors"
     ? (await Promise.all((project.competitors ?? []).map(async (competitorUrl) => {
         try {
-          return `${competitorUrl}\n${await readProductPage(competitorUrl)}`;
+          return `${competitorUrl}\n${await readPublicHtmlPage(competitorUrl)}`;
         } catch (error) {
-          console.warn("Could not read competitor URL:", competitorUrl, error instanceof Error ? error.message : "unknown error");
+          console.warn(
+            "Could not read competitor URL:",
+            competitorUrl,
+            error instanceof Error ? error.name : "unknown error",
+          );
           return "";
         }
       }))).filter(Boolean).join("\n\n").slice(0, 20_000)
@@ -358,28 +264,20 @@ export async function generateProjectInsights(formData: FormData) {
   });
   const { analysis, strategy, variants } = restrictGeneratedInsights(generated, activePlan);
 
-  const { error: clearVariantsError } = await supabase.from("ad_variants").delete().eq("project_id", projectId).eq("user_id", user.id);
-  if (clearVariantsError) throw new Error(clearVariantsError.message);
-
-  const { error: analysisError } = await supabase.from("product_analyses").insert({
-    project_id: projectId,
-    user_id: user.id,
-    result: analysis,
-    status: "complete",
+  const { data: saved, error: saveError } = await supabase.rpc("save_project_insights", {
+    p_project_id: projectId,
+    p_user_id: user.id,
+    p_analysis: analysis,
+    p_strategy: strategy,
+    p_variants: variants,
   });
-  if (analysisError) throw new Error(analysisError.message);
-
-  const { error: strategyError } = await supabase.from("advertising_strategies").insert({
-    project_id: projectId,
-    user_id: user.id,
-    result: strategy,
-  });
-  if (strategyError) throw new Error(strategyError.message);
-
-  const { error: variantsError } = await supabase.from("ad_variants").insert(
-    variants.map((variant) => ({ ...variant, project_id: projectId, user_id: user.id })),
-  );
-  if (variantsError) throw new Error(variantsError.message);
+  if (saveError) {
+    console.error("Could not save project insights:", saveError.code ?? "unknown_error");
+    throw new Error("Could not save your analysis. Please try again.");
+  }
+  if (!saved) {
+    throw new Error(`Your monthly AI analysis quota is full (${monthlyQuota} analyses). Please try again next month.`);
+  }
 
   revalidatePath(`/projects/${projectId}`);
 }
@@ -407,11 +305,6 @@ export async function generateMoreHooks(
   if (!hasPlanFeature(activePlan, "additionalHookGeneration")) {
     return { error: "Additional hook generation requires the Pro plan or higher." };
   }
-  const { data: quotaAvailable, error: quotaError } = await supabase.rpc("consume_ai_generation", {
-    p_user_id: user.id,
-    p_limit: PLAN_LIMITS[activePlan].analyses,
-  });
-  if (quotaError || !quotaAvailable) return { error: quotaError?.message ?? "Monthly AI quota reached." };
 
   const { data: project } = await supabase
     .from("projects")
@@ -447,29 +340,30 @@ export async function generateMoreHooks(
     if (!parsed.variants?.length || parsed.variants.some((variant) => !variant.content?.title || !variant.content?.body || !variant.content?.cta)) {
       return { error: "Gemini returned incomplete hook variants. Please try again." };
     }
-    const { data: latest } = await supabase
-      .from("ad_variants")
-      .select("position")
-      .eq("project_id", projectId)
-      .eq("user_id", user.id)
-      .order("position", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const startPosition = (latest?.position ?? -1) + 1;
-    const { error } = await supabase.from("ad_variants").insert(
-      parsed.variants.map((variant, index) => ({
-        project_id: projectId,
-        user_id: user.id,
-        kind: "hook" as const,
+    const { data: saved, error: saveError } = await supabase.rpc("save_hook_variants", {
+      p_project_id: projectId,
+      p_user_id: user.id,
+      p_variants: parsed.variants.map((variant) => ({
+        kind: "hook",
         content: variant.content,
-        position: startPosition + index,
       })),
-    );
-    if (error) return { error: error.message };
+    });
+    if (saveError) {
+      console.error("Could not save hook variants:", saveError.code ?? "unknown_error");
+      return { error: "Could not save hook variants. Please try again." };
+    }
+    if (!saved) {
+      return {
+        error: `Your monthly AI analysis quota is full (${PLAN_LIMITS[activePlan].analyses} analyses). Please try again next month.`,
+      };
+    }
     revalidatePath(`/projects/${projectId}`);
     return { success: "Three new hook variants generated." };
   } catch (error) {
-    console.error("Could not generate hook variants:", error);
+    console.error(
+      "Could not generate hook variants:",
+      error instanceof Error ? error.name : "unknown error",
+    );
     return { error: "Could not generate hook variants. Please try again." };
   }
 }

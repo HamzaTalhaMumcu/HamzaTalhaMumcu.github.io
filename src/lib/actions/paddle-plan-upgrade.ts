@@ -8,6 +8,7 @@ import {
   type BillingPeriod,
   type PlanKey,
 } from "@/lib/billing/plan-access";
+import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 import { paddleTiers, type Tier } from "@/lib/billing/paddle-tiers";
 import {
   isAllowedPaddlePrice,
@@ -98,7 +99,7 @@ async function getAuthorizedUpgrade(
     };
   }
 
-  const currentPlan = normalizePlanKey(subscription.plan_id);
+  const currentPlan = await resolvePaddleEntitledPlan(subscription);
   const targetPlan = normalizePlanKey(target);
   const tier = paddleTiers.find((candidate) => candidate.key === targetPlan);
   const priceId = tier?.priceId[period];

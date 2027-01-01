@@ -12,47 +12,47 @@ export const metadata: Metadata = {
 export default function RefundsPage() {
   return (
     <>
-      <main className="min-h-screen bg-[#f7f7f5] px-5 py-8 text-[#17201b] sm:px-6 sm:py-12">
+      <main className="pitlo-legal-page min-h-screen bg-[var(--pitlo-ivory)] px-5 py-8 text-[var(--pitlo-ink)] sm:px-6 sm:py-12">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-center justify-between">
             <Link href="/" className="text-xl font-bold tracking-tight">
-              PITLO<span className="text-[#e45b35]">.</span>
+              PITLO<span className="text-[var(--pitlo-clay-ink)]">.</span>
             </Link>
             <Link
               href="/"
-              className="text-sm font-semibold text-[#647068] hover:text-[#e45b35]"
+              className="text-sm font-semibold text-[var(--pitlo-muted)] hover:text-[var(--pitlo-clay-ink)]"
             >
               Back to home
             </Link>
           </div>
           <article className="mt-10 rounded-[2rem] bg-white p-7 shadow-sm sm:p-12">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--pitlo-clay-ink)]">
               Billing
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
               Refund Policy
             </h1>
-            <p className="mt-5 leading-7 text-[#647068]">
+            <p className="mt-5 leading-7 text-[var(--pitlo-muted)]">
               This policy explains how to ask about a refund for a PITLO
               subscription. It does not replace any rights you have under
               applicable consumer law.
             </p>
 
-            <div className="mt-10 space-y-9 leading-7 text-[#647068]">
+            <div className="mt-10 space-y-9 leading-7 text-[var(--pitlo-muted)]">
               <section>
-                <h2 className="text-xl font-semibold text-[#17201b]">
+                <h2 className="text-xl font-semibold text-[var(--pitlo-ink)]">
                   How to request a refund
                 </h2>
                 <p className="mt-3">
-                  Contact PITLO through the support options on the site or the
-                  in-app Feedback feature. Include the account email used for
+                  Contact PITLO through the in-app Feedback feature. Include
+                  the account email used for
                   the subscription, the date and amount of the charge, and a
                   brief explanation. Do not send full payment-card details.
                 </p>
               </section>
 
               <section>
-                <h2 className="text-xl font-semibold text-[#17201b]">
+                <h2 className="text-xl font-semibold text-[var(--pitlo-ink)]">
                   How requests are reviewed
                 </h2>
                 <p className="mt-3">
@@ -66,7 +66,7 @@ export default function RefundsPage() {
               </section>
 
               <section>
-                <h2 className="text-xl font-semibold text-[#17201b]">
+                <h2 className="text-xl font-semibold text-[var(--pitlo-ink)]">
                   Cancellation and future renewals
                 </h2>
                 <p className="mt-3">
@@ -85,7 +85,7 @@ export default function RefundsPage() {
               </section>
 
               <section>
-                <h2 className="text-xl font-semibold text-[#17201b]">
+                <h2 className="text-xl font-semibold text-[var(--pitlo-ink)]">
                   Your legal rights
                 </h2>
                 <p className="mt-3">
@@ -95,7 +95,7 @@ export default function RefundsPage() {
                   remains available.
                 </p>
               </section>
-              <p className="text-sm text-[#8b968d]">
+              <p className="text-sm text-[var(--pitlo-olive-ink)]">
                 Effective date: December 3, 2026.
               </p>
             </div>

@@ -62,7 +62,10 @@ export async function createProject(formData: FormData) {
     throw new Error(`Your ${activePlan} plan allows up to ${PLAN_LIMITS[activePlan].projects} projects.`);
   }
   const { data, error } = await supabase.from("projects").insert({ user_id: user.id, name, product_url: productUrl, product_description: value(formData, "product_description") || null, ad_request: value(formData, "ad_request") || null, competitors: competitorUrls(formData) }).select("id").single();
-  if (error) throw new Error(error.message);
+  if (error || !data) {
+    console.error("Could not create project:", error?.code ?? "unknown_error");
+    throw new Error("Could not create project. Please try again.");
+  }
   redirect(`/projects/${data.id}`);
 }
 
@@ -78,7 +81,10 @@ export async function updateProject(formData: FormData) {
   if (!productUrlValue) throw new Error("Product URL is required.");
   const productUrl = validateProductUrl(productUrlValue);
   const { error } = await supabase.from("projects").update({ name, product_url: productUrl, product_description: value(formData, "product_description") || null, ad_request: value(formData, "ad_request") || null, competitors: competitorUrls(formData) }).eq("id", projectId).eq("user_id", user.id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Could not update project:", error.code ?? "unknown_error");
+    throw new Error("Could not update project. Please try again.");
+  }
   revalidatePath(`/projects/${projectId}`);
   revalidatePath("/dashboard");
 }
@@ -90,7 +96,10 @@ export async function deleteProject(formData: FormData) {
   const projectId = value(formData, "project_id");
   if (!projectId) throw new Error("Project ID is required.");
   const { error } = await supabase.from("projects").delete().eq("id", projectId).eq("user_id", user.id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Could not delete project:", error.code ?? "unknown_error");
+    throw new Error("Could not delete project. Please try again.");
+  }
   revalidatePath("/dashboard");
   redirect("/dashboard");
 }

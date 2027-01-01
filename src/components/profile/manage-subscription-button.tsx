@@ -27,7 +27,7 @@ export function ManageSubscriptionButton() {
         type="button"
         onClick={openPortal}
         disabled={opening}
-        className="rounded-xl bg-[#17201b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:opacity-60"
+        className="rounded-xl bg-[var(--pitlo-ink)] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32] disabled:opacity-60"
       >
         {opening ? "Opening portal…" : "Manage in Paddle"}
       </button>

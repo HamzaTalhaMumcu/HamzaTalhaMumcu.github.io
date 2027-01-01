@@ -47,66 +47,66 @@ export default async function ProfilePage() {
   const status = active ? (subscription?.status ?? "active").replace("_", " ") : "free";
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-6 py-10">
+    <main className="pitlo-app-page pitlo-app-page--narrow pitlo-profile-page mx-auto w-full max-w-4xl px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Account</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--pitlo-clay-ink)]">Account</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight">Your profile</h1>
         </div>
-        <Link href="/dashboard" className="rounded-xl border border-[#d8ddd7] px-4 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]">
+        <Link href="/dashboard" className="rounded-xl border border-[var(--pitlo-stone)] px-4 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)]">
           Back to dashboard
         </Link>
       </div>
       <section className="mt-8 grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Email</p>
-          <p className="mt-3 break-words font-medium text-[#17201b]">{user.email ?? "—"}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-olive-ink)]">Email</p>
+          <p className="mt-3 break-words font-medium text-[var(--pitlo-ink)]">{user.email ?? "—"}</p>
         </div>
         <div className="rounded-2xl bg-white p-6 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Member since</p>
-          <p className="mt-3 font-medium text-[#17201b]">{formatDate(user.created_at)}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-olive-ink)]">Member since</p>
+          <p className="mt-3 font-medium text-[var(--pitlo-ink)]">{formatDate(user.created_at)}</p>
         </div>
       </section>
       <section className="mt-4 rounded-2xl bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Subscription</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-olive-ink)]">Subscription</p>
             <h2 className="mt-2 text-2xl font-semibold">{plan?.name ?? "Free"}</h2>
           </div>
-          <span className="rounded-full bg-[#d8eadb] px-3 py-1 text-sm font-semibold capitalize text-[#327044]">{status}</span>
+          <span className="rounded-full bg-[var(--pitlo-success-bg)] px-3 py-1 text-sm font-semibold capitalize text-[var(--pitlo-olive-ink)]">{status}</span>
         </div>
-        <div className="mt-6 grid gap-4 border-t border-[#e4e7e2] pt-5 sm:grid-cols-2">
-          <div><p className="text-sm text-[#647068]">Plan</p><p className="mt-1 font-medium">{plan?.description ?? "Free access to PITLO."}</p></div>
-          <div><p className="text-sm text-[#647068]">Next renewal</p><p className="mt-1 font-medium">{active ? formatDate(subscription?.current_period_end ?? null) : "—"}</p></div>
+        <div className="mt-6 grid gap-4 border-t border-[var(--pitlo-line)] pt-5 sm:grid-cols-2">
+          <div><p className="text-sm text-[var(--pitlo-muted)]">Plan</p><p className="mt-1 font-medium">{plan?.description ?? "Free access to PITLO."}</p></div>
+          <div><p className="text-sm text-[var(--pitlo-muted)]">Next renewal</p><p className="mt-1 font-medium">{active ? formatDate(subscription?.current_period_end ?? null) : "—"}</p></div>
         </div>
       </section>
       <section className="mt-4 rounded-2xl bg-white p-6 shadow-sm">
-        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Brand Brain</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-olive-ink)]">Brand Brain</p>
         <h2 className="mt-2 text-2xl font-semibold">Give PITLO a consistent brand context</h2>
-        <p className="mt-2 text-sm leading-6 text-[#647068]">Saved brand guidance will be used in future product analyses, strategies, and creative generations.</p>
+        <p className="mt-2 text-sm leading-6 text-[var(--pitlo-muted)]">Saved brand guidance will be used in future product analyses, strategies, and creative generations.</p>
         <BrandContextForm brand={brand} />
       </section>
       <section className="mt-8">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Plans</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--pitlo-clay-ink)]">Plans</p>
             <h2 className="mt-1 text-2xl font-semibold">Manage your subscription</h2>
           </div>
-          <Link href="/support" className="text-sm font-semibold text-[#e45b35] hover:text-[#c94b29]">Support PITLO →</Link>
+          <Link href="/feedback" className="text-sm font-semibold text-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-hover)]">Questions or billing help? Send feedback →</Link>
         </div>
-        <p className="mt-3 text-sm leading-6 text-[#647068]">
+        <p className="mt-3 text-sm leading-6 text-[var(--pitlo-muted)]">
           Compare monthly and annual Paddle plans, with localized pricing and secure hosted checkout.
         </p>
-        <Link href="/pricing" className="mt-5 inline-flex rounded-xl bg-[#17201b] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32]">
+        <Link href="/pricing" className="mt-5 inline-flex rounded-xl bg-[var(--pitlo-ink)] px-4 py-3 text-sm font-semibold text-white hover:bg-[#2b3d32]">
           View Paddle plans
         </Link>
       </section>
       <section className="mt-4 rounded-2xl bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Billing</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-olive-ink)]">Billing</p>
             <h2 className="mt-2 text-2xl font-semibold">Manage your subscription</h2>
-            <p className="mt-2 text-sm leading-6 text-[#647068]">Update payment methods, view invoices, or cancel from Paddle&apos;s hosted portal.</p>
+            <p className="mt-2 text-sm leading-6 text-[var(--pitlo-muted)]">Update payment methods, view invoices, or cancel from Paddle&apos;s hosted portal.</p>
           </div>
           {subscription?.provider_customer_id && <ManageSubscriptionButton />}
         </div>

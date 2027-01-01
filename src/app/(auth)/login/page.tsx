@@ -2,5 +2,59 @@ import Link from "next/link";
 import { AuthForm } from "@/components/auth/auth-form";
 
 export default function LoginPage() {
-  return <main className="flex min-h-screen items-center justify-center bg-[#f1f3ee] px-4 py-6 sm:px-10 sm:py-10"><div className="mx-auto grid w-full max-w-6xl overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xl shadow-[#17201b]/10 dark:border-neutral-800 lg:min-h-[calc(100vh-5rem)] lg:rounded-[2rem] lg:grid-cols-[1fr_0.9fr]"><section className="relative hidden overflow-hidden bg-[#17201b] p-10 text-white lg:flex lg:flex-col lg:justify-between"><div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#e45b35]/20 blur-3xl" /><div className="relative"><Link href="/" className="text-xl font-bold tracking-tight">PITLO<span className="text-[#e45b35]">.</span></Link><p className="mt-24 max-w-md text-sm font-semibold uppercase tracking-[0.2em] text-[#f0a084]">Your AI advertising team</p><h2 className="mt-5 max-w-lg text-5xl font-semibold leading-[1.05] tracking-[-0.04em]">Turn a product into a point of view.</h2><p className="mt-6 max-w-md text-base leading-7 text-[#c7d0c9]">Build sharper positioning, stronger messaging, and ad creative that gives your next launch momentum.</p></div><div className="relative grid grid-cols-2 gap-3 text-sm"><div className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[#9caea2]">01</p><p className="mt-3 font-medium">Understand your audience</p></div><div className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[#9caea2]">02</p><p className="mt-3 font-medium">Create with confidence</p></div></div></section><section className="flex w-full items-center justify-center px-6 py-8 sm:px-12 sm:py-10 lg:px-16"><div className="w-full max-w-md"><Link href="/" className="text-xl font-bold tracking-tight lg:hidden">PITLO<span className="text-[#e45b35]">.</span></Link><div className="mt-8 rounded-2xl border border-neutral-200 bg-white p-8 shadow-sm dark:border-neutral-800 lg:mt-0"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Welcome back</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Let&apos;s get to work.</h1><p className="mt-3 text-[#647068]">Sign in to continue building better ads.</p><div className="mt-8"><AuthForm mode="login" /></div><p className="mt-4 text-center text-sm"><Link href="/forgot-password" className="font-semibold text-[#e45b35]">Forgot password?</Link></p><p className="mt-8 text-center text-sm text-[#647068]">New to PITLO? <Link href="/signup" className="font-semibold text-[#e45b35]">Create an account</Link></p></div></div></section></div></main>;
+  return (
+    <main className="pitlo-auth-shell">
+      <div className="pitlo-auth-layout">
+        <aside className="pitlo-auth-aside">
+          <div>
+            <Link href="/" className="text-xl font-bold tracking-tight">
+              PITLO<span className="text-[#d95d38]">.</span>
+            </Link>
+            <p className="pitlo-kicker mt-24">Advertising, with a point of view</p>
+            <h2 className="pitlo-display mt-5 max-w-lg text-5xl leading-[1.05]">
+              Start with the thinking behind the campaign.
+            </h2>
+            <p className="mt-6 max-w-md text-base leading-7 text-[#c9c7bd]">
+              Keep your product context, messaging decisions, and creative
+              drafts together as the work takes shape.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 border-t border-white/20 pt-5 text-sm">
+            <p className="border-r border-white/20 pr-4 text-[#c9c7bd]">
+              01 <span className="mt-2 block text-white">Understand the offer</span>
+            </p>
+            <p className="pl-4 text-[#c9c7bd]">
+              02 <span className="mt-2 block text-white">Shape the creative</span>
+            </p>
+          </div>
+        </aside>
+        <section className="pitlo-auth-content">
+          <div className="pitlo-auth-panel">
+            <Link href="/" className="mb-8 inline-flex text-xl font-bold tracking-tight lg:hidden">
+              PITLO<span className="text-[#d95d38]">.</span>
+            </Link>
+            <p className="pitlo-kicker">Welcome back</p>
+            <h1 className="mt-3 text-4xl leading-tight">Let&apos;s get to work.</h1>
+            <p className="mt-3 text-sm leading-6 text-[#5f625a]">
+              Sign in to continue building your advertising work.
+            </p>
+            <div className="mt-8">
+              <AuthForm mode="login" />
+            </div>
+            <p className="mt-5 text-center text-sm">
+              <Link href="/forgot-password" className="font-semibold text-[#9c3e25] underline decoration-[#d95d38]/40 underline-offset-4">
+                Forgot password?
+              </Link>
+            </p>
+            <p className="mt-8 border-t border-[#d9d7cd] pt-5 text-center text-sm text-[#5f625a]">
+              New to PITLO?{" "}
+              <Link href="/signup" className="font-semibold text-[var(--pitlo-ink)] underline decoration-[#d95d38] underline-offset-4">
+                Create an account
+              </Link>
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
 }

@@ -22,7 +22,7 @@ export async function createPaddlePortalSession() {
     .limit(1)
     .maybeSingle();
   if (error) {
-    console.error("Could not resolve Paddle customer:", error);
+    console.error("Could not resolve Paddle customer:", error.code ?? "unknown_error");
     return { error: "Could not open the billing portal. Please try again." };
   }
   if (!customer?.customer_id) {
@@ -38,7 +38,7 @@ export async function createPaddlePortalSession() {
   if (subscriptionResult.error) {
     console.error(
       "Could not resolve Paddle subscriptions:",
-      subscriptionResult.error,
+      subscriptionResult.error.code ?? "unknown_error",
     );
     return { error: "Could not open the billing portal. Please try again." };
   }
@@ -57,7 +57,7 @@ export async function createPaddlePortalSession() {
     return { url: session.urls.general.overview };
   } catch (error) {
     if (error instanceof ApiError) {
-      console.error("Paddle portal session failed:", error.code, error.detail);
+      console.error("Paddle portal session failed:", error.code ?? "unknown_error");
       return { error: "Could not open the billing portal. Please try again." };
     }
     throw error;

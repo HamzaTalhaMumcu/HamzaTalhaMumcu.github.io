@@ -44,11 +44,11 @@ export function ProjectForm({
   return (
     <form action={action} onSubmit={validateCompetitors} className="space-y-5">
       {project && <input type="hidden" name="project_id" value={project.id} />}
-      <label className="block text-sm font-medium text-[#334038]">
+      <label className="block text-sm font-medium text-[var(--pitlo-ink)]">
         Project name
-        <input name="name" required defaultValue={project?.name} placeholder="e.g. Acme Coffee" className="mt-2 w-full rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]" />
+        <input name="name" required defaultValue={project?.name} placeholder="e.g. Acme Coffee" className="mt-2 w-full rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]" />
       </label>
-      <label className="block text-sm font-medium text-[#334038]">
+      <label className="block text-sm font-medium text-[var(--pitlo-ink)]">
         Product URL
         <input
           name="product_url"
@@ -59,20 +59,20 @@ export function ProjectForm({
           title={urlMessage}
           onInvalid={(event) => event.currentTarget.setCustomValidity(urlMessage)}
           onInput={(event) => event.currentTarget.setCustomValidity("")}
-          className="mt-2 w-full rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]"
+          className="mt-2 w-full rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]"
         />
       </label>
-      <label className="block text-sm font-medium text-[#334038]">
-        What should the ad achieve? <span className="font-normal text-[#8b968d]">(optional)</span>
-        <textarea name="ad_request" rows={3} defaultValue={project?.ad_request ?? ""} placeholder="e.g. Launch a campaign for growing teams..." className="mt-2 w-full resize-none rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]" />
+      <label className="block text-sm font-medium text-[var(--pitlo-ink)]">
+        What should the ad achieve? <span className="font-normal text-[var(--pitlo-olive-ink)]">(optional)</span>
+        <textarea name="ad_request" rows={3} defaultValue={project?.ad_request ?? ""} placeholder="e.g. Launch a campaign for growing teams..." className="mt-2 w-full resize-none rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]" />
       </label>
-      <label className="block text-sm font-medium text-[#334038]">
-        Product description <span className="font-normal text-[#8b968d]">(optional)</span>
-        <textarea name="product_description" rows={4} defaultValue={project?.product_description ?? ""} placeholder="Add context that the URL may not explain..." className="mt-2 w-full resize-none rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]" />
+      <label className="block text-sm font-medium text-[var(--pitlo-ink)]">
+        Product description <span className="font-normal text-[var(--pitlo-olive-ink)]">(optional)</span>
+        <textarea name="product_description" rows={4} defaultValue={project?.product_description ?? ""} placeholder="Add context that the URL may not explain..." className="mt-2 w-full resize-none rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]" />
       </label>
-      <label className="block text-sm font-medium text-[#334038]">
-        Competitor URLs <span className="font-normal text-[#8b968d]">(optional, up to 5)</span>
-        <textarea name="competitors" rows={3} defaultValue={project?.competitors?.join("\n") ?? ""} placeholder="One URL per line, e.g. https://competitor.com" onInput={(event) => event.currentTarget.setCustomValidity("")} className="mt-2 w-full resize-none rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35]" />
+      <label className="block text-sm font-medium text-[var(--pitlo-ink)]">
+        Competitor URLs <span className="font-normal text-[var(--pitlo-olive-ink)]">(optional, up to 5)</span>
+        <textarea name="competitors" rows={3} defaultValue={project?.competitors?.join("\n") ?? ""} placeholder="One URL per line, e.g. https://competitor.com" onInput={(event) => event.currentTarget.setCustomValidity("")} className="mt-2 w-full resize-none rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]" />
       </label>
       {projectLimitTargetPlan ? (
         <div>
@@ -80,14 +80,14 @@ export function ProjectForm({
             feature="projectCreation"
             targetPlan={projectLimitTargetPlan}
             type="submit"
-            className="rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]"
+            className="rounded-xl bg-[var(--pitlo-clay-ink)] px-5 py-3 font-semibold text-white hover:bg-[var(--pitlo-clay-ink)]"
           >
             Unlock more project capacity
           </FeatureUpgradeButton>
-          <p className="mt-2 text-sm text-[#647068]">Your current plan has reached its project limit.</p>
+          <p className="mt-2 text-sm text-[var(--pitlo-muted)]">Your current plan has reached its project limit.</p>
         </div>
       ) : (
-        <SubmitButton idleLabel={project ? "Save changes" : "Create project"} pendingLabel={project ? "Saving..." : "Creating..."} className="rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]" />
+        <SubmitButton idleLabel={project ? "Save changes" : "Create project"} pendingLabel={project ? "Saving..." : "Creating..."} className="rounded-xl bg-[var(--pitlo-clay-ink)] px-5 py-3 font-semibold text-white hover:bg-[var(--pitlo-clay-ink)]" />
       )}
     </form>
   );

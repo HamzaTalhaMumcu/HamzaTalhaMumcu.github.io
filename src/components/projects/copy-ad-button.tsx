@@ -19,7 +19,7 @@ export function CopyAdButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={copy}
-      className="mt-4 rounded-lg border border-[#d8ddd7] px-3 py-1.5 text-sm font-semibold text-[#647068] hover:border-[#e45b35] hover:text-[#e45b35]"
+      className="mt-4 rounded-lg border border-[var(--pitlo-stone)] px-3 py-1.5 text-sm font-semibold text-[var(--pitlo-muted)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)]"
     >
       {copied ? "Copied" : "Copy"}
     </button>

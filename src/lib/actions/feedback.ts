@@ -34,7 +34,10 @@ export async function submitFeedback(formData: FormData) {
     category: category as FeedbackCategory,
     message,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Could not submit feedback:", error.code ?? "unknown_error");
+    throw new Error("Could not submit feedback. Please try again.");
+  }
 
   redirect("/feedback?submitted=1");
 }

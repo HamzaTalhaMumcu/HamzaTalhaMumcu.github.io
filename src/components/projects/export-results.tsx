@@ -65,14 +65,14 @@ export function ExportResults({
       <FeatureUpgradeButton
         feature="exports"
         onClick={downloadCsv}
-        className="rounded-xl border border-[#d8ddd7] bg-white px-4 py-2.5 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]"
+        className="rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)]"
       >
         Download CSV
       </FeatureUpgradeButton>
       <FeatureUpgradeButton
         feature="exports"
         onClick={() => window.print()}
-        className="rounded-xl border border-[#d8ddd7] bg-white px-4 py-2.5 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]"
+        className="rounded-xl border border-[var(--pitlo-stone)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)]"
       >
         Save as PDF
       </FeatureUpgradeButton>

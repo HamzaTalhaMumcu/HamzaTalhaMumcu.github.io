@@ -2,7 +2,7 @@
 
 **Son güncelleme:** 1 Ocak 2027
 
-**Kapsam notu:** Kaynak kodu, SQL migration'ları, yapılandırmalar ve dokümantasyon incelendi; bu oturumda production DB/deploy işlemi yapılmadı. `.env` / `.env.local` / `.env.example` içerikleri okunmadı veya yazdırılmadı. Güncel uygulama doğrulaması: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; hepsi başarılı. `0001`–`0015` migration'ları geçici Supabase PostgreSQL 15.20.0.000 container'ında sırayla ve her dosya transaction içinde uygulanarak doğrulandı; claim/stale-lease/token/grant/upsert testleri ile iki oturumlu eşzamanlı claim yarışı geçti. Ancak Supabase CLI `start`/`db reset --local` çalışmadı: container `POSTGRES_USER=supabase_admin` ile başlarken CLI `postgres` kullanıcısına bağlanmaya çalıştı (`FATAL: role "postgres" does not exist`). CLI 3.8 denemesi ayrıca 3.42 GB'lık Postgres imajını çekip mevcut Docker disk alanını tüketti; yalnız bu testte çekilen kullanılmayan imaj kaldırılarak alan geri kazanıldı.
+**Kapsam notu:** Kaynak kodu, SQL migration'ları, yapılandırmalar ve dokümantasyon incelendi; bu oturumda production DB/deploy işlemi yapılmadı. `.env` / `.env.local` / `.env.example` içerikleri okunmadı veya yazdırılmadı. Bu frontend cleanup/redesign turunda `npm run typecheck`, `npm run lint`, `npm test` (35/35) ve `npm run build` başarılı oldu. `0001`–`0015` migration CI doğrulaması daha önce temiz GitHub runner'ında başarıyla tamamlandı (run `53115092924`); bu oturumda production veya Supabase DB işlemi yapılmadı. Önceki local CLI/Postgres rol sorunu tarihsel olarak çözülmüş sayılmıyor, fakat final CI runner'ında tekrarlanmadı.
 
 | Kontrol | Sonuç |
 |---|---|
@@ -10,11 +10,11 @@
 | ESLint (`npm run lint`) | ✅ Hata yok |
 | Birim testleri (`npm test`) | ✅ 35/35 geçti (önceki 32/32) |
 | Production build (`npm run build`) | ✅ Başarılı (Next.js 16.3.8, tüm rotalar derlendi) |
-| CLI `supabase db reset --local` | ❌ Başarısız — container/CLI Postgres rol uyumsuzluğu |
+| CLI `supabase db reset --local` | ✅ Temiz GitHub Actions runner'ında başarılı (run `53115092924`); local eski rol hatası bu turda yeniden denenmedi |
 | Geçici Postgres'te migration + webhook SQL testleri | ✅ `0001`–`0015` uygulandı; lease/token/grant/upsert ve iki-session claim testi geçti |
-| Yerel `GET /` (dev, port 3100) | ✅ HTTP 200 |
-| Playwright UI smoke | ⚠️ Çalıştırılamadı — ortamda Chromium/Chrome kurulu değil (`/opt/google/chrome/chrome` yok) |
-| Değişiklik durumu | ✅ Açık kod/config bulgularının bir bölümü bu oturumda düzeltildi; `0014`/`0015` production'a uygulanmadı |
+| Yerel public-route HTTP smoke | ✅ `/`, `/login`, `/welcome`, `/sitemap.xml` 200; `/support` 404; sitemap'te Support yok |
+| Playwright UI smoke | ⚠️ Tarayıcı etkileşimi/viewport testi çalıştırılamadı; bu ortamda local browser runner yok |
+| Değişiklik durumu | ✅ Support landing cleanup ve frontend redesign uygulandı; `0014`/`0015` production'a uygulanmadı |
 
 ---
 
@@ -25,7 +25,7 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 - **Sunum katmanı:** `src/app` altında route grupları:
   - `(auth)`: login, signup, forgot-password, update-password
   - `(app)`: dashboard, projeler, kampanyalar, profil, feedback
-  - Herkese açık sayfalar: `/`, `/pricing`, `/privacy`, `/terms`, `/refunds`, `/support`, `/welcome`
+  - Herkese açık sayfalar: `/`, `/pricing`, `/privacy`, `/terms`, `/refunds`, `/welcome`; checkout sonrası `/welcome` `noindex`
   - API: `src/app/api/webhooks/paddle/route.ts`, `src/app/auth/callback/route.ts`
 - **Sunucu mantığı:** Next.js Server Actions (`src/lib/actions/*`) ve server-only yardımcı modüller (`src/lib/supabase/*`, `src/lib/paddle/*`, `src/lib/billing/*`, `src/lib/security/*`, `src/lib/auth/*`).
 - **Edge proxy ve CSP:** `src/proxy.ts` (Next.js 16 `proxy` convention) nonce üretir, CSP'yi hem request hem response header'ına yazar, güvenlik header'larını ekler ve korumalı rotaları yönlendirir. Eski `src/middleware.ts` kaldırılmıştır. Supabase connect-src host'ları `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL` üzerinden türetilir.
@@ -103,7 +103,7 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 | 10 | Paddle.js iki kez başlatılıyor | P2 | ✅ Çözüldü (singleton) | Kapalı / P3 edge not |
 | 11 | Login sonrası `next` dikkate alınmıyor | P2 | ✅ Çözüldü (`sanitizeNextPath` + callback) | Kapalı |
 | 12 | CSP'de sabit Supabase host'u | P2 | ✅ Çözüldü (env'den türetme) | Kapalı |
-| 13 | CI / migration / config boşlukları | P2 | ⚠️ Migration uygulama testi CI'a eklendi; build/e2e boşlukları sürüyor | Açık P2/P3 |
+| 13 | CI / migration / config boşlukları | P2 | ✅ Temiz CI runner'ında migration uygulama doğrulandı; browser e2e boşluğu sürüyor | Açık P3 |
 | 14 | Dokümantasyon güncelliği | P2 | ✅ Çözüldü (README + docs + changelog + log) | Kapalı / `.env.example` doğrulanamadı |
 | P3-1 | Ham hata mesajlarının istemciye sızması | P3 | ✅ Çözüldü (güvenli mesaj + log) | Kapalı |
 | P3-2 | Gemini hata gövdesinin loglanması | P3 | ✅ Çözüldü (gövde loglanmıyor) | Kapalı |
@@ -111,7 +111,7 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 | P3-4 | Paddle `ready` yarım checkout'lar | P3 | ⚠️ Doğrulanmalı | Açık P3 |
 | P3-5 | Export kilidi client-side | P3 | ⚠️ Devam ediyor | Açık P3 |
 | P3-6 | Kopya plan/fiyat tanımları | P3 | ⚠️ Devam ediyor | Açık P3 |
-| P3-7 | SEO sitemap / hero / canonical | P3 | ⚠️ Kısmen çözüldü (sitemap güncel; hero/CNAME açık) | Açık P3 |
+| P3-7 | SEO sitemap / hero / canonical | P3 | ✅ Sitemap ve hero güncel; CNAME/canonical DNS kararı açık | Açık P3 |
 | P3-8 | Supabase `.temp` repo hijyeni | P3 | ⚠️ Kısmen çözüldü (`.gitignore` eklendi; takipli dosyalar index'te) | Açık P3 |
 | Yeni-2 | Server Action catch blokları auth redirect sinyalini yutuyordu | P2 | ✅ Çözüldü (kontrollü auth hata dönüşü) | Kapalı |
 
@@ -134,8 +134,8 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 
 `0014` migration'ı; atomik AI/kampanya RPC'leri, trial-aware `user_has_plan`, güçlendirilmiş kampanya RLS zinciri, downgrade-safe trigger'lar, doğrulanmış Paddle kimlik bağlama ve webhook claim/release fonksiyonlarını içerir. `0015` ise webhook için stale-lease kurtarması ekler. Ancak:
 - Migration production veritabanına uygulanmamıştır (owner onayı gerekli; otomatik production migration deploy job'u `if: ${{ false }}` ile kapalı).
-- CI local Supabase üzerinde migration reset adımı içeriyor; bu oturumda CLI 3.2.0 ile kullanılan `supabase/postgres:15.20.0.000` container'ının `POSTGRES_USER` değeri `supabase_admin` olarak gözlendi, fakat CLI `postgres` rolüyle bağlantı kurmaya çalıştı ve `FATAL: role "postgres" does not exist` ile durdu. CLI 3.8.0 denemesi aynı kullanıcı uyumsuzluğunun yanı sıra `15.20.0.012` imajının 3.42 GB boyutu nedeniyle Docker diskini doldurdu (`No space left on device`); bu imaj test sonunda kaldırıldı. Ayrı, geçici Postgres container'ında `0001`–`0015` SQL'leri doğrudan sırayla çalıştı ve webhook claim/token/stale lease, grants, transaction/subscription upsert ve iki oturumlu eşzamanlı claim assertions testleri geçti. Bu, CLI `db reset`/CI akışının yerini tutmaz; CI sonucu henüz gözlenmedi.
-- `.github/workflows/ci.yml` migration job'u CLI `3.2.0`'a sabitlenmiş. CLI/image uyumluluğu çözülmeden bu job'un yerelde veya CI'da güvenilir migration doğrulaması yaptığı kabul edilmemelidir.
+- Önceki local CLI denemesinde `FATAL: role "postgres" does not exist` görüldü ve geçici PostgreSQL üzerinde migration assertions çalıştırıldı. Daha sonraki temiz GitHub Actions run `53115092924` ise `supabase start`, `supabase db reset`, `0001`–`0015` uygulaması, şema/webhook/RLS assertion'ları ve cleanup adımlarını başarıyla tamamladı. Eski local hatanın kesin kökü hâlâ bilinmiyor; CI sonucu artık migration doğrulamasını karşılıyor.
+- Production migration deploy işi hâlâ bilinçli olarak kapalıdır; başarılı CI, production DB durumunu veya cutover onayını kanıtlamaz.
 - `0014` ve `0015` SQL syntax'ı, sıralı uygulaması, claim/release/complete token sahipliği, beş dakika sonrası stale recovery, service-role grant sınırı ve transaction/subscription upsert idempotency'si geçici PostgreSQL üzerinde doğrulandı. İki bağımsız oturumla aynı event için tek `claimed` ve tek `busy` sonucu gözlendi. Her migration dosyası transaction içinde uygulandı; kasıtlı hata enjekte ederek rollback davranışı ayrıca test edilmedi.
 - Uygulama kodu yeni RPC'leri (`save_project_insights`, `save_hook_variants`, `create_draft_campaign`, yeni claim/complete/release webhook RPC'leri) çağırdığından, `0014`–`0015` uygulanmadan production'a deploy edilirse ilgili akışlar hata verecektir.
 
@@ -177,11 +177,11 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 - **Paddle işlemlerinde yarım kalan checkout'lar:** Kullanıcı Paddle overlay'i kapatırsa `ready` durumunda transaction kalabilir; Paddle tarafında otomatik temizlenme politikası doğrulanmalı.
 - **Dışa aktarma (export) kilidi client-side:** `ExportResults` içinde Pro plan kontrolü yalnızca `FeatureUpgradeButton` üzerinden yapılıyor; dışa aktarılan veriler zaten kullanıcıya gösterilen filtrelenmiş veriler olduğu için kritik veri sızıntısı değil, ancak sunucu tarafı doğrulama/rate limit düşünülebilir.
 - **Kopya plan/fiyat tanımları:** Limitler ve fiyatlar `config.ts`, `plan-access.ts`, `plans.ts`, `paddle-tiers.ts`, testler, `README.md`/`docs/*` ve `0014` SQL içinde tekrar ediyor; tek kaynak tercih edilmeli.
-- **SEO / canonical tutarlılığı:** `sitemap.ts` artık `/pricing`, `/terms`, `/privacy`, `/refunds` sayfalarını içeriyor (önceki bulgu kısmen kapandı). Ancak `CNAME` (`pitlo.me` apex) ile metadata/sitemap (`https://www.pitlo.me`) hâlâ farklı ve ana sayfa hero metnindeki "Clarity over noise" gibi jenerik ifade tutarlılığı gözden geçirilmeli.
+- **SEO / canonical tutarlılığı:** Ana sayfa başlığı/hero ve sitemap güncel; `/support` kaldırıldı, `/welcome` `noindex`. `CNAME` (`pitlo.me` apex) ile metadata/sitemap (`https://www.pitlo.me`) farklı; DNS/canonical kararı owner tarafından doğrulanmalı.
 - **Supabase `.temp` dosyaları:** `.gitignore` güncellendi ancak daha önce takibe alınmış `supabase/.temp/cli-latest` ve `supabase/.temp/linked-project.json` index'te duruyor; `git rm --cached` benzeri temizlik owner onayıyla yapılmalı.
 - **Platform/abonelik isimlendirmesi:** `hasExistingPaddleSubscription` yardımcısı eklendi ve `getAuthorizedUpgrade` etkin planı kullanıyor; `past_due` bir abonelik hâlâ "mevcut abonelik" sayılarak upgrade akışını doğru şekilde subscription-update'e yönlendiriyor. Ancak provider prop adı `hasActiveSubscription` olarak kaldığı için UI'da etkin plan `free` iken "aktif abonelik" ifadesi kafa karıştırabilir; küçük UX/isimlendirme iyileştirmesi düşünülebilir.
 - **`.env.example` doğrulaması:** Kural gereği içeriği okunmadı; production ortam değişkenleriyle senkron olduğu ayrıca owner tarafından doğrulanmalıdır.
-- **MCP ve tarayıcı doğrulama boşlukları (YENİ):** `github`, `paddle-sandbox`, `supabase-pitlo`, `vercel` MCP sunucuları OAuth girişi bekliyor; Playwright MCP sunucusu bağlı olsa da ortamda Chromium/Chrome olmadığı için UI smoke testi çalıştırılamadı. CI'da `next build` ve Playwright e2e bulunmuyor; local migration execution adımı eklendi ama CI'da doğrulanmadı.
+- **MCP ve tarayıcı doğrulama boşlukları (YENİ):** `github`, `paddle-sandbox`, `supabase-pitlo`, `vercel` MCP sunucuları OAuth girişi bekliyor; local browser interaction/viewport testi çalıştırılamadı. CI migration doğrulaması geçti; browser e2e hâlâ yok.
 
 ---
 
@@ -267,12 +267,12 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 ## 5. Önerilen Aksiyon Sırası (Güncel)
 
 1. **Owner onayıyla production migration:** `0014_security_and_integrity.sql` ve `0015_webhook_claim_leases.sql` önce non-production ortamda `0001`–`0015` sırasıyla doğrulanmalı, ardından production'a kontrollü şekilde uygulanmalı; uygulama deploy'u migration'larla koordine edilmeli. (Yeni-1, kritik operasyonel bağımlılık.)
-2. **CI doğrulaması:** Yeni local Supabase migration job'u ilk CI çalışmasında gözlemlenmeli; Playwright e2e job'u hâlâ ayrı iyileştirme alanı. (Açık-1)
-3. **CI/e2e iyileştirmesi:** CI'a `next build` ve Playwright e2e eklenmesi; MCP OAuth ve Chromium kurulumu tamamlanınca UI smoke testi. (P3 MCP/tarayıcı notu)
+2. **UI e2e:** Browser runner/Chromium sağlandığında local veya güvenli preview ortamında responsive viewport ve kritik kullanıcı akışlarını otomatikleştir; checkout testleri gerçek para çekmemeli.
+3. **CI kapsamı:** CI'da production build ve UI e2e eklenmesi ayrı iyileştirme alanıdır; mevcut migration CI run'ı başarılıdır. (P3 MCP/tarayıcı notu)
 4. **Küçük sertleştirmeler:** server action/client tekrar sorgu optimizasyonu; `supabase/.temp` takipli dosyalarının index'ten çıkarılması; plan/fiyat tek kaynak refactor'ü; `.env.example`/production env senkronizasyonunun owner tarafından doğrulanması.
 5. **Ürün/SEO:** `pitlo.me` vs `www.pitlo.me` canonical/DNS kararı; hero metni tutarlılığı; `ready` checkout temizlenme politikasının Paddle sandbox'ta doğrulanması; export yetkilendirmesinin sunucu tarafında da ele alınması.
 
-**Genel değerlendirme:** Önceki raporda kritik olan **CSP nonce aktarımı** kapatıldı; **kota/transaction atomikliği**, **SSRF/DNS rebinding**, **Paddle trial/webhook yaşam döngüsü**, **webhook stale-claim kurtarması** ve **RLS/trigger bütünlüğü** için kodda ve migration'larda düzeltmeler hazırlandı. OpenCode shell izinleri daraltıldı ve Paddle singleton retry durumu düzeltildi. Ancak **`0014`/`0015` production'a uygulanmadan DB düzeltmeleri etkin değildir** ve **migration/CI/e2e doğrulama boşlukları** sürmektedir. **PITLO production deploy'a hazır değildir:** önce migration zinciri desteklenen non-production Supabase ortamında çalıştırılmalı, RPC/idempotency testleri geçmeli ve ardından owner onayıyla production migration/deploy sırası yürütülmelidir.
+**Genel değerlendirme:** **CSP nonce aktarımı**, **kota/transaction atomikliği**, **SSRF/DNS rebinding**, **Paddle trial/webhook yaşam döngüsü**, **webhook stale-claim kurtarması** ve **RLS/trigger bütünlüğü** kodda düzeltildi; `0001`–`0015` temiz runner CI doğrulaması da geçti. Bu turda Support landing kaldırıldı, genel feedback korundu ve editorial-industrial frontend/design tokens uygulandı. Ancak **`0014`/`0015` production'a uygulanmadan DB düzeltmeleri production'da etkin değildir**; production migration geçmişi, backup/restore, canlı Paddle ayarları, onaylı cutover ve browser-level UI e2e doğrulaması kapsam dışıdır. **PITLO production deploy'a hazır ilan edilmemelidir.**
 
 ## 6. 2027-01-01 — Son Supabase migration doğrulaması
 
@@ -316,3 +316,14 @@ Proje, **Next.js 16 App Router** tabanlı, Supabase destekli ve Paddle ile ücre
 - Yerel çalışma alanındaki son disk ölçümü `/workspaces` için 4.7 GB boş alan gösterdi; bu son doğrulama turunda yerel Docker'da container veya volume listelenmedi. Büyük yerel imaj indirilmedi. Önceki typecheck/lint/test/build ve geçici PostgreSQL concurrency sonuçları yeniden çalıştırılmadı.
 
 **Güncel release-readiness:** migration `0001`–`0015`, webhook idempotency/lease ve proje RLS davranışları temiz resmi CLI CI'sında doğrulandı; rollback test edilmedi. Production migration durumu, backup/restore, canlı Paddle webhook ve ortam ayarları ile onaylı uygulama deploy'u bu doğrulamaya dahil değildir. PITLO bu kanıtla migration CI açısından hazırdır; **production cutover için henüz hazır ilan edilemez**.
+
+## 7. 2027-01-01 — Support temizliği ve frontend redesign
+
+- `/support` sayfası, uygulama/menü/footer/profil bağlantıları ve sitemap girdisi kaldırıldı. Donation'a özel route, action, API, environment variable veya bağımlılık bulunmadı. Genel `/feedback` akışı, auth, Supabase, Paddle abonelik/checkout/webhook ve plan yetkileri korundu.
+- Editorial-industrial tasarım sistemi `docs/design-system.md` içinde belgelendi. Ink `#191B18`, Warm Ivory `#F2F0E8`, Clay `#D95D38`, Stone `#C9C7BD`, Olive `#74785C` paleti; koyu metin-safe Clay/Olive tonları; Geist/Georgia tipografi, responsive shell, focus/reduced-motion ve ortak UI sınıfları tanımlandı. Pitora için hayali route/özellik veya runtime bağımlılığı eklenmedi.
+- Marketing ana sayfası, public pricing/legal sayfaları, login/signup/şifre akışları, dashboard, proje/kampanya ekranları, profil/billing, feedback, welcome, loading/error durumları ve responsive app navigation yenilendi. Mevcut Server Actions, veritabanı işlemleri ve ödeme iş akışları korundu.
+- Final doğrulama: `npm run typecheck`, `npm run lint`, `npm test` (35/35) ve CSS focus/media-query düzeltmelerinden sonra `npm run build` başarılı; `git diff --check` temiz. Build route listesinde `/support` yok. Önceden yapılan yerel HTTP smoke testinde `/`, `/login`, `/welcome`, `/sitemap.xml` 200; `/support` 404 ve sitemap'te Support yok.
+- Browser seviyesinde viewport, klavye/etkileşim, console ve uçtan uca auth/billing kullanıcı testi otomatik olarak yapılmadı; bu nedenle görsel kullanıcı kabulü henüz tamamlanmış sayılmaz. `/workspaces` diskinde son ölçümde 4.5 GB boş alan, `.next` 361 MB ve `node_modules` 490 MB vardı; temizlik/dependency silme yapılmadı.
+- Çalışma branch'i `test/supabase-migrations-cli-20270101` üzerinde kaldı; commit/push/deploy veya production DB/Paddle işlemi yapılmadı. Başlangıçta var olan kullanıcı değişiklikleri korundu.
+
+**Frontend readiness:** yerel build ve public route kontrolleri geçti; ürün kullanıcı testine sunulup manuel responsive/klavye/akış doğrulaması yapılabilir. Bu durum production release onayı değildir; production migration, backup/restore, canlı Paddle ve deploy önkoşulları ayrıca owner kontrolü gerektirir.

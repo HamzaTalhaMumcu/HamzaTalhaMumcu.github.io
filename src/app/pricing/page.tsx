@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { PricingPage } from "@/components/pricing/pricing-page";
 import { PlanUpgradeProvider } from "@/components/billing/plan-upgrade-provider";
 import { SiteFooter } from "@/components/site-footer";
+import { hasExistingPaddleSubscription } from "@/lib/billing/config";
 import { normalizePaddleCountryCode } from "@/lib/billing/paddle-checkout-validation";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 import { createClient } from "@/lib/supabase/server";
@@ -25,11 +26,7 @@ export default async function PricingRoute() {
         .maybeSingle()
     : { data: null };
   const currentPlan = await resolvePaddleEntitledPlan(subscription);
-  const hasActiveSubscription = Boolean(
-    subscription?.provider_subscription_id &&
-      !subscription.cancelled &&
-      ["active", "trialing", "past_due"].includes(subscription.status),
-  );
+  const hasActiveSubscription = hasExistingPaddleSubscription(subscription);
   const requestHeaders = await headers();
   const countryCode = normalizePaddleCountryCode(
     requestHeaders.get("x-vercel-ip-country"),

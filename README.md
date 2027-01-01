@@ -56,17 +56,21 @@ Set these Production environment variables:
 The public token and catalog IDs are safe for the browser; API and signing
 secrets must never use a `NEXT_PUBLIC_` prefix. Missing catalog IDs, an
 unconfigured 7-day trial, or a missing client token leaves paid pricing
-unavailable and checkout disabled. `supabase/migrations/0013_enforce_plan_entitlements.sql`
+unavailable and checkout disabled. `supabase/migrations/0014_security_and_integrity.sql`
 adds database-level protection for project limits, monthly analysis quotas,
-campaign writes, and full Brand Brain fields; apply it to the target database
-before enabling the complete plan system. The webhook URL is
+atomic AI/campaign writes, campaign RLS ownership chains, downgrade-safe triggers,
+verified Paddle identity binding, and webhook idempotency; `0015` adds recoverable
+webhook claim leases. Apply `0001`–`0015`
+in version order to the target database before enabling the complete plan
+system (production migrations require explicit owner approval). The webhook URL is
 `https://www.pitlo.me/api/webhooks/paddle`; subscribe it to customer create/update,
 subscription create/update/activate/trialing/resume/past-due/pause/cancel,
-transaction complete/past-due/payment-failed events. Paddle's signed webhook is
-the source of truth for subscription state, and paid access requires the latest
-recorded subscription transaction to be completed. The app also verifies a
-server-generated HMAC identity signature before associating webhook data with a
-user.
+transaction created/billed/updated/ready/paid/completed/past-due/payment-failed/canceled/revised
+events. Paddle's signed webhook is the source of truth for subscription state.
+`active` paid access requires the latest recorded subscription transaction to be
+`completed` or `paid`; `trialing` stays entitled unless the latest transaction is
+`past_due` or `canceled`. The app verifies a server-generated HMAC identity
+signature before associating webhook data with a user.
 
 ## Local development
 
@@ -79,7 +83,8 @@ user.
 2. Copy `.env.example` to `.env.local` and add the required Supabase, Paddle Production, and AI provider values. Never use Paddle IDs or tokens from another environment.
 
 3. Apply `supabase/migrations/0001_initial_schema.sql` through
-   `0011_paddle_fulfillment.sql` in version order to a local or new Supabase project.
+   `0015_webhook_claim_leases.sql` in version order to a local or new Supabase project.
+   Never apply migrations to production without explicit owner approval.
 
 4. Start the development server:
 
@@ -92,5 +97,18 @@ user.
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
+
+## Documentation
+
+- `docs/architecture.md` — system layers and flow
+- `docs/database.md` — migrations, RLS, RPCs, entitlement logic
+- `docs/integrations.md` — Supabase, Paddle, Gemini, MCP
+- `docs/deployment.md` — environment names, deploy checklist
+- `docs/testing.md` — test commands and coverage
+- `docs/security.md` — implemented controls and owner approvals
+- `PITLO_DEVELOPMENT_LOG.md` — development and verification log
+- `CHANGELOG.md` — change summary
+- `AGENTS.md` — contributor/agent rules

@@ -2,15 +2,6 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  experimental: {
-    serverActions: {
-      allowedOrigins: [
-        "localhost:3000",
-        "pitlo.me",
-        "www.pitlo.me",
-      ],
-    },
-  },
   async headers() {
     return [
       {

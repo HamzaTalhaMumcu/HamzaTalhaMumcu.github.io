@@ -21,7 +21,24 @@ export function paddleSubscriptionHasEntitlement(
     return false;
   }
   if (!subscription.provider_subscription_id) return false;
-  return latestTransactionStatus === "completed";
+  if (subscription.status === "trialing") {
+    return !["past_due", "canceled"].includes(latestTransactionStatus ?? "trialing");
+  }
+  return latestTransactionStatus === "completed" || latestTransactionStatus === "paid";
+}
+
+export function hasExistingPaddleSubscription(
+  subscription: {
+    status: string | null;
+    cancelled: boolean;
+    provider_subscription_id: string | null;
+  } | null | undefined,
+) {
+  return Boolean(
+    subscription?.provider_subscription_id &&
+      !subscription.cancelled &&
+      ["active", "trialing", "past_due"].includes(subscription.status ?? ""),
+  );
 }
 
 export function planKeyFromId(planId: string | null | undefined) {

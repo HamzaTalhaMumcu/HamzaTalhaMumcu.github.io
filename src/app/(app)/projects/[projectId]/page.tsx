@@ -36,13 +36,13 @@ function FeatureCard({
   available: boolean;
 }) {
   return (
-    <article className="rounded-2xl border border-[#e4e7e2] bg-white p-5">
+    <article className="rounded-2xl border border-[var(--pitlo-line)] bg-white p-5">
       <h3 className="font-semibold">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-[#647068]">{description}</p>
+      <p className="mt-2 text-sm leading-6 text-[var(--pitlo-muted)]">{description}</p>
       <FeatureUpgradeButton
         feature={feature}
         disabled={!available}
-        className="mt-4 rounded-lg border border-[#d8ddd7] px-3 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35] disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-4 rounded-lg border border-[var(--pitlo-stone)] px-3 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {available ? "Open feature" : "Available after your first analysis"}
       </FeatureUpgradeButton>
@@ -188,41 +188,41 @@ export default async function ProjectPage({
   const channels = normalizeTextArray(safeStrategy?.channels);
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12">
-      <Link href="/dashboard" className="text-sm font-medium text-[#647068] hover:text-[#e45b35]">
+    <main className="pitlo-app-page pitlo-project-workspace mx-auto max-w-5xl px-6 py-12">
+      <Link href="/dashboard" className="text-sm font-medium text-[var(--pitlo-muted)] hover:text-[var(--pitlo-clay-ink)]">
         ← Back to projects
       </Link>
       <div className="mt-8 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Project workspace</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--pitlo-clay-ink)]">Project workspace</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight">{project.name}</h1>
         </div>
         <form action={deleteProject}>
           <input type="hidden" name="project_id" value={project.id} />
-          <button className="text-sm font-medium text-[#a14a36] hover:text-[#7e2f21]">Delete project</button>
+          <button className="text-sm font-medium text-[var(--pitlo-clay-ink)] hover:text-[#7e2f21]">Delete project</button>
         </form>
       </div>
 
       <section className="mt-8 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
         <h2 className="text-xl font-semibold">Product details</h2>
-        <p className="mt-1 text-sm text-[#647068]">PITLO will visit this URL and use the page to understand the product.</p>
+        <p className="mt-1 text-sm text-[var(--pitlo-muted)]">PITLO will visit this URL and use the page to understand the product.</p>
         <div className="mt-6"><ProjectForm project={project} /></div>
       </section>
 
-      <section className="mt-6 rounded-3xl bg-[#17201b] p-6 text-white shadow-xl sm:p-8">
+      <section className="mt-6 rounded-3xl bg-[var(--pitlo-ink)] p-6 text-white shadow-xl sm:p-8">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#f0a084]">PITLO AI insight engine</p>
             <h2 className="mt-2 text-2xl font-semibold">
               {insight ? "Your AI marketing point of view" : "Turn a product URL into an advertising campaign"}
             </h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[#c7d0c9]">
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--pitlo-stone)]">
               PITLO reads the product URL, understands the product, and creates the advertising strategy, hooks, and copy you need.
             </p>
           </div>
           <form action={generateProjectInsights} className="flex flex-col items-start gap-3">
             <input type="hidden" name="project_id" value={project.id} />
-            <label className="text-xs text-[#c7d0c9]">
+            <label className="text-xs text-[var(--pitlo-stone)]">
               Variation style
               <VariationStyleSelect />
             </label>
@@ -236,7 +236,7 @@ export default async function ProjectPage({
             >
               Analyze competitor URLs
             </FeatureUpgradeButton>
-            <p className="text-xs text-[#9caea2]">Your AI key is securely stored on the PITLO server.</p>
+            <p className="text-xs text-[var(--pitlo-stone)]">Your AI key is securely stored on the PITLO server.</p>
           </form>
         </div>
       </section>
@@ -256,86 +256,86 @@ export default async function ProjectPage({
         <div className="mt-6 space-y-6">
           <section className="grid gap-6 lg:grid-cols-2">
             <article className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Product read</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Product read</p>
               <h2 className="mt-3 text-2xl font-semibold">{safeAnalysis.promise}</h2>
-              <p className="mt-4 leading-7 text-[#647068]">{safeAnalysis.summary}</p>
-              <div className="mt-6 rounded-2xl bg-[#f1f1ec] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Best-fit audience</p>
+              <p className="mt-4 leading-7 text-[var(--pitlo-muted)]">{safeAnalysis.summary}</p>
+              <div className="mt-6 rounded-2xl bg-[var(--pitlo-paper)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Best-fit audience</p>
                 <p className="mt-2 font-medium">{safeAnalysis.audience}</p>
               </div>
-              <p className="mt-5 text-sm leading-6 text-[#647068]"><strong className="text-[#17201b]">Positioning:</strong> {safeAnalysis.positioning}</p>
-              {differentiators.length > 0 && <p className="mt-5 text-sm leading-6 text-[#647068]"><strong className="text-[#17201b]">Differentiators:</strong> {differentiators.join(" · ")}</p>}
+              <p className="mt-5 text-sm leading-6 text-[var(--pitlo-muted)]"><strong className="text-[var(--pitlo-ink)]">Positioning:</strong> {safeAnalysis.positioning}</p>
+              {differentiators.length > 0 && <p className="mt-5 text-sm leading-6 text-[var(--pitlo-muted)]"><strong className="text-[var(--pitlo-ink)]">Differentiators:</strong> {differentiators.join(" · ")}</p>}
               {canUseCompetitors && competitorInsights.length > 0 ? (
-                <p className="mt-5 text-sm leading-6 text-[#647068]"><strong className="text-[#17201b]">Competitor insights:</strong> {competitorInsights.join(" · ")}</p>
+                <p className="mt-5 text-sm leading-6 text-[var(--pitlo-muted)]"><strong className="text-[var(--pitlo-ink)]">Competitor insights:</strong> {competitorInsights.join(" · ")}</p>
               ) : (
-                <div className="mt-5 rounded-2xl border border-dashed border-[#d8ddd7] p-4">
+                <div className="mt-5 rounded-2xl border border-dashed border-[var(--pitlo-stone)] p-4">
                   <p className="font-semibold">Competitor URL analysis</p>
-                  <p className="mt-1 text-sm text-[#647068]">Compare product positioning and messaging against competitor pages.</p>
-                  <FeatureUpgradeButton feature="competitorAnalysis" className="mt-3 rounded-lg bg-[#17201b] px-3 py-2 text-sm font-semibold text-white hover:bg-[#2b3d32]">Unlock competitor analysis</FeatureUpgradeButton>
+                  <p className="mt-1 text-sm text-[var(--pitlo-muted)]">Compare product positioning and messaging against competitor pages.</p>
+                  <FeatureUpgradeButton feature="competitorAnalysis" className="mt-3 rounded-lg bg-[var(--pitlo-ink)] px-3 py-2 text-sm font-semibold text-white hover:bg-[#2b3d32]">Unlock competitor analysis</FeatureUpgradeButton>
                 </div>
               )}
             </article>
             <article className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-              <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Campaign strategy</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Campaign strategy</p>
               <h2 className="mt-3 text-xl font-semibold">{safeStrategy.objective}</h2>
-              <div className="mt-5 rounded-2xl bg-[#fff4ed] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8f4a31]">First test recommendation</p>
-                <p className="mt-2 text-sm leading-6 text-[#8f4a31]">{safeStrategy.firstTestRecommendation ?? "No first-test recommendation saved."}</p>
+              <div className="mt-5 rounded-2xl bg-[var(--pitlo-warm)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-clay-ink)]">First test recommendation</p>
+                <p className="mt-2 text-sm leading-6 text-[var(--pitlo-clay-ink)]">{safeStrategy.firstTestRecommendation ?? "No first-test recommendation saved."}</p>
               </div>
               <div className="mt-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Messaging pillars</p>
-                <div className="mt-3 flex flex-wrap gap-2">{messagingPillars.map((item) => <span key={item} className="rounded-full bg-[#d8eadb] px-3 py-1.5 text-sm font-medium text-[#327044]">{item}</span>)}</div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Messaging pillars</p>
+                <div className="mt-3 flex flex-wrap gap-2">{messagingPillars.map((item) => <span key={item} className="rounded-full bg-[var(--pitlo-success-bg)] px-3 py-1.5 text-sm font-medium text-[var(--pitlo-olive-ink)]">{item}</span>)}</div>
               </div>
               <div className="mt-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Ad angles</p>
-                <div className="mt-3 flex flex-wrap gap-2">{adAngles.map((item) => <span key={item} className="rounded-full bg-[#f0e5d8] px-3 py-1.5 text-sm font-medium text-[#8f4a31]">{item}</span>)}</div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Ad angles</p>
+                <div className="mt-3 flex flex-wrap gap-2">{adAngles.map((item) => <span key={item} className="rounded-full bg-[var(--pitlo-warm)] px-3 py-1.5 text-sm font-medium text-[var(--pitlo-clay-ink)]">{item}</span>)}</div>
               </div>
               <div className="mt-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Recommended channels</p>
-                <ul className="mt-3 space-y-2 text-sm text-[#647068]">{channels.map((item) => <li key={item}>↗ {item}</li>)}</ul>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Recommended channels</p>
+                <ul className="mt-3 space-y-2 text-sm text-[var(--pitlo-muted)]">{channels.map((item) => <li key={item}>↗ {item}</li>)}</ul>
               </div>
-              {!canUseFullStrategy && <FeatureUpgradeButton feature="fullStrategy" className="mt-5 rounded-lg border border-[#d8ddd7] px-3 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35]">Unlock full strategy</FeatureUpgradeButton>}
+              {!canUseFullStrategy && <FeatureUpgradeButton feature="fullStrategy" className="mt-5 rounded-lg border border-[var(--pitlo-stone)] px-3 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]">Unlock full strategy</FeatureUpgradeButton>}
             </article>
           </section>
 
           <section className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Direct-response angles</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Direct-response angles</p>
             <h2 className="mt-3 text-2xl font-semibold">Psychological hooks and creative briefs</h2>
             <div className="mt-5 grid gap-4 md:grid-cols-3">
               {psychologicalAngles.map((angle) => (
-                <article key={angle.name} className="rounded-2xl bg-[#f1f1ec] p-4">
-                  <p className="text-sm font-semibold text-[#e45b35]">{angle.name}</p>
-                  <p className="mt-2 text-sm text-[#647068]">{angle.painPoint}</p>
+                <article key={angle.name} className="rounded-2xl bg-[var(--pitlo-paper)] p-4">
+                  <p className="text-sm font-semibold text-[var(--pitlo-clay-ink)]">{angle.name}</p>
+                  <p className="mt-2 text-sm text-[var(--pitlo-muted)]">{angle.painPoint}</p>
                   <div className="mt-3 space-y-2 text-sm">
                     <p><strong>Fear:</strong> {angle.hooks.fear}</p>
                     <p><strong>Curiosity:</strong> {angle.hooks.curiosity}</p>
                     <p><strong>Logic / ROI:</strong> {angle.hooks.roi}</p>
-                    <p className="font-semibold text-[#8f4a31]">CTA: {angle.cta}</p>
+                    <p className="font-semibold text-[var(--pitlo-clay-ink)]">CTA: {angle.cta}</p>
                   </div>
                 </article>
               ))}
             </div>
-            {!canUseAdvancedPsychology && <FeatureUpgradeButton feature="advancedPsychologicalAngles" className="mt-4 rounded-lg border border-[#d8ddd7] px-3 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35]">Unlock advanced psychological angles</FeatureUpgradeButton>}
+            {!canUseAdvancedPsychology && <FeatureUpgradeButton feature="advancedPsychologicalAngles" className="mt-4 rounded-lg border border-[var(--pitlo-stone)] px-3 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]">Unlock advanced psychological angles</FeatureUpgradeButton>}
             <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <article className="rounded-2xl bg-[#f1f1ec] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Visual brief for Canva / Figma</p>
+              <article className="rounded-2xl bg-[var(--pitlo-paper)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Visual brief for Canva / Figma</p>
                 {canUseProOutputs ? (
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#334038]">{safeStrategy.visualBrief || "No visual brief saved."}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--pitlo-ink)]">{safeStrategy.visualBrief || "No visual brief saved."}</p>
                 ) : (
                   <>
-                    <p className="mt-2 text-sm text-[#647068]">A practical visual direction for your next creative.</p>
-                    <FeatureUpgradeButton feature="visualBriefs" className="mt-3 rounded-lg border border-[#d8ddd7] px-3 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35]">Unlock visual briefs</FeatureUpgradeButton>
+                    <p className="mt-2 text-sm text-[var(--pitlo-muted)]">A practical visual direction for your next creative.</p>
+                    <FeatureUpgradeButton feature="visualBriefs" className="mt-3 rounded-lg border border-[var(--pitlo-stone)] px-3 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]">Unlock visual briefs</FeatureUpgradeButton>
                   </>
                 )}
               </article>
-              <article className="rounded-2xl bg-[#f1f1ec] p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Video / UGC script</p>
+              <article className="rounded-2xl bg-[var(--pitlo-paper)] p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Video / UGC script</p>
                 {canUseProOutputs ? (
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#334038]">{safeStrategy.ugcScript || "No UGC script saved."}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--pitlo-ink)]">{safeStrategy.ugcScript || "No UGC script saved."}</p>
                 ) : (
                   <>
-                    <p className="mt-2 text-sm text-[#647068]">A short video script with a hook and a focused message.</p>
-                    <FeatureUpgradeButton feature="ugcScripts" className="mt-3 rounded-lg border border-[#d8ddd7] px-3 py-2 text-sm font-semibold text-[#334038] hover:border-[#e45b35]">Unlock UGC scripts</FeatureUpgradeButton>
+                    <p className="mt-2 text-sm text-[var(--pitlo-muted)]">A short video script with a hook and a focused message.</p>
+                    <FeatureUpgradeButton feature="ugcScripts" className="mt-3 rounded-lg border border-[var(--pitlo-stone)] px-3 py-2 text-sm font-semibold text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]">Unlock UGC scripts</FeatureUpgradeButton>
                   </>
                 )}
               </article>
@@ -343,7 +343,7 @@ export default async function ProjectPage({
           </section>
 
           <section className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Creative lab</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Creative lab</p>
             <h2 className="mt-3 text-2xl font-semibold">Hooks and ad copy to start from</h2>
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               {creativeAds.map((ad) => (
@@ -358,26 +358,26 @@ export default async function ProjectPage({
           <section className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Exports</p>
+                <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Exports</p>
                 <h2 className="mt-2 text-xl font-semibold">Take your work with you</h2>
               </div>
               <ExportResults projectName={project.name} analysis={safeAnalysis} strategy={safeStrategy} variants={exportVariants} />
             </div>
-            {!hasPlanFeature(currentPlan, "exports") && <p className="mt-3 text-sm text-[#647068]">CSV and PDF export are included with Pro and Advanced.</p>}
+            {!hasPlanFeature(currentPlan, "exports") && <p className="mt-3 text-sm text-[var(--pitlo-muted)]">CSV and PDF export are included with Pro and Advanced.</p>}
           </section>
         </div>
       )}
 
       <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Campaign builder</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Campaign builder</p>
         <h2 className="mt-3 text-2xl font-semibold">Package this strategy and creative</h2>
         <CampaignForm projectId={project.id} />
         {campaigns?.length ? (
           <div className="mt-5 space-y-2">
             {campaigns.map((campaign) => (
-              <Link key={campaign.id} href={`/projects/${projectId}/campaigns/${campaign.id}`} className="flex items-center justify-between rounded-xl bg-[#f1f1ec] px-4 py-3 text-sm transition hover:bg-[#e7e7df]">
+              <Link key={campaign.id} href={`/projects/${projectId}/campaigns/${campaign.id}`} className="flex items-center justify-between rounded-xl bg-[var(--pitlo-paper)] px-4 py-3 text-sm transition hover:bg-[#e7e7df]">
                 <span className="min-w-0 truncate font-medium">{campaign.name}</span>
-                <span className="ml-4 shrink-0 capitalize text-[#647068]">{campaign.status}</span>
+                <span className="ml-4 shrink-0 capitalize text-[var(--pitlo-muted)]">{campaign.status}</span>
               </Link>
             ))}
           </div>
@@ -386,16 +386,16 @@ export default async function ProjectPage({
 
       {history.length > 1 && (
         <section className="mt-6 rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#e45b35]">Analysis history</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.15em] text-[var(--pitlo-clay-ink)]">Analysis history</p>
           <h2 className="mt-2 text-2xl font-semibold">Previous generations</h2>
-          <div className="mt-5 divide-y divide-[#e4e7e2]">
+          <div className="mt-5 divide-y divide-[var(--pitlo-line)]">
             {history.map((item, index) => (
               <article key={item.id} className="flex flex-col gap-2 py-4 first:pt-0 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="font-medium text-[#334038]">{index === 0 ? "Latest analysis" : `Generation ${history.length - index}`}</p>
-                  <p className="mt-1 text-sm text-[#647068]">{item.result.summary}</p>
+                  <p className="font-medium text-[var(--pitlo-ink)]">{index === 0 ? "Latest analysis" : `Generation ${history.length - index}`}</p>
+                  <p className="mt-1 text-sm text-[var(--pitlo-muted)]">{item.result.summary}</p>
                 </div>
-                <time className="shrink-0 text-xs text-[#8b968d]" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("en-US")}</time>
+                <time className="shrink-0 text-xs text-[var(--pitlo-olive-ink)]" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString("en-US")}</time>
               </article>
             ))}
           </div>

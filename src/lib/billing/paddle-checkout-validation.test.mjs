@@ -251,8 +251,16 @@ test("grants active Paddle access only after the latest transaction completed", 
       { ...activeSubscription, status: "trialing" },
       null,
     ),
+    true,
+  );
+  assert.equal(
+    paddleSubscriptionHasEntitlement(
+      { ...activeSubscription, status: "trialing" },
+      "past_due",
+    ),
     false,
   );
+  assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, "paid"), true);
   assert.equal(
     paddleSubscriptionHasEntitlement(
       { ...activeSubscription, status: "trialing" },

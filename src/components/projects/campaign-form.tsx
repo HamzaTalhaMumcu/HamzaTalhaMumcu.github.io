@@ -11,17 +11,18 @@ export function CampaignForm({ projectId }: { projectId: string }) {
   return (
     <form action={action} className="mt-5 flex flex-col gap-3 sm:flex-row">
       <input type="hidden" name="project_id" value={projectId} />
-      <input name="name" required placeholder="Campaign name" className="flex-1 rounded-xl border border-[#d8ddd7] px-4 py-3 outline-none focus:border-[#e45b35]" />
+      <label className="sr-only" htmlFor="campaign-name">Campaign name</label>
+      <input id="campaign-name" name="name" required placeholder="Campaign name" className="flex-1 rounded-xl border border-[var(--pitlo-stone)] px-4 py-3 outline-none focus:border-[var(--pitlo-clay-ink)]" />
       <FeatureUpgradeButton
         feature="campaignBuilder"
         type="submit"
         disabled={pending}
-        className="rounded-xl bg-[#17201b] px-5 py-3 font-semibold text-white hover:bg-[#2b3d32] disabled:opacity-60"
+        className="rounded-xl bg-[var(--pitlo-ink)] px-5 py-3 font-semibold text-white hover:bg-[#2b3d32] disabled:opacity-60"
       >
         {pending ? "Creating..." : "Create draft campaign"}
       </FeatureUpgradeButton>
-      {state.error && <p role="alert" className="text-sm text-[#b44325] sm:self-center">{state.error}</p>}
-      {state.success && <p role="status" className="text-sm text-[#327044] sm:self-center">{state.success}</p>}
+      {state.error && <p role="alert" className="text-sm text-[var(--pitlo-error-ink)] sm:self-center">{state.error}</p>}
+      {state.success && <p role="status" className="text-sm text-[var(--pitlo-olive-ink)] sm:self-center">{state.success}</p>}
     </form>
   );
 }

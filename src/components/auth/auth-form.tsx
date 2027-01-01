@@ -2,7 +2,32 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { sanitizeNextPath } from "@/lib/auth/redirect";
 import { createClient } from "@/lib/supabase/client";
+
+function authErrorMessage(value: string) {
+  const message = value.trim();
+  if (message.toLowerCase().includes("user already registered")) {
+    return "This email address is already registered. Try logging in instead.";
+  }
+  if (message.toLowerCase().includes("email signups are disabled")) {
+    return "Email sign-ups are currently disabled in the Supabase settings.";
+  }
+  if (message.toLowerCase().includes("redirect") || message.toLowerCase().includes("not allowed")) {
+    return "The sign-up redirect is not allowed. Check your Supabase URL Configuration settings.";
+  }
+  if (message.toLowerCase().includes("invalid api key")) {
+    return "The authentication service is not configured correctly.";
+  }
+  if (message.toLowerCase().includes("invalid login credentials")) {
+    return "Email or password is incorrect.";
+  }
+  return "Authentication could not be completed. Please try again.";
+}
+
+function callbackErrorMessage() {
+  return "Sign-in could not be completed. Please try again.";
+}
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -12,6 +37,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     typeof window === "undefined"
       ? null
       : new URLSearchParams(window.location.search).get("error")
+        ? callbackErrorMessage()
+        : null
   ));
   const [loading, setLoading] = useState(false);
 
@@ -22,45 +49,43 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
     try {
       const supabase = createClient();
+      const nextPath = sanitizeNextPath(
+        new URLSearchParams(window.location.search).get("next"),
+      );
       const normalizedEmail = email.trim().toLowerCase();
       const result = mode === "login"
         ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
         : await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          },
         });
 
       if (result.error) {
-        const message = result.error.message.toLowerCase();
-        if (message.includes("user already registered")) {
-          setError("This email address is already registered. Try logging in instead.");
-        } else if (message.includes("email signups are disabled")) {
-          setError("Email sign-ups are currently disabled in the Supabase settings.");
-        } else if (message.includes("redirect") || message.includes("not allowed")) {
-          setError("The sign-up redirect is not allowed. Check your Supabase URL Configuration settings.");
-        } else if (message.includes("invalid api key")) {
-          setError("The Supabase key is invalid. Check the NEXT_PUBLIC_SUPABASE_ANON_KEY value.");
-        } else {
-          setError(result.error.message);
-        }
+        setError(authErrorMessage(result.error.message));
       } else if (mode === "signup" && !result.data.session) {
         setError("Sign-up complete. Check your email to activate your account.");
       } else {
-        router.push("/dashboard");
+        router.push(nextPath);
+        router.refresh();
       }
     } catch (caughtError) {
-      console.error("Authentication request failed:", caughtError);
-      setError("A connection error occurred during sign-up. Please try again.");
+      console.error(
+        "Authentication request failed:",
+        caughtError instanceof Error ? caughtError.name : "unknown_error",
+      );
+      setError("An authentication connection error occurred. Please try again.");
     } finally {
       setLoading(false);
     }
   }
 
   return <form onSubmit={submit} className="space-y-5">
-    <label className="block text-sm font-medium text-[#334038]">Email<input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none ring-[#e45b35] focus:ring-2" /></label>
-    <label className="block text-sm font-medium text-[#334038]">Password<input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none ring-[#e45b35] focus:ring-2" /></label>
-    {error && <p role="alert" className="rounded-xl bg-[#fff0eb] px-4 py-3 text-sm text-[#b44325]">{error}</p>}
-    <button disabled={loading} className="w-full rounded-xl bg-[#17201b] px-4 py-3 font-semibold text-white hover:bg-[#2b3d32] disabled:cursor-not-allowed disabled:opacity-60">{loading ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}</button>
+    <label className="block text-sm font-medium text-[var(--pitlo-ink)]">Email<input name="email" autoComplete="email" required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 w-full border border-[#c9c7bd] bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-[#d95d38]" /></label>
+    <label className="block text-sm font-medium text-[var(--pitlo-ink)]">Password<input name="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 w-full border border-[#c9c7bd] bg-white px-4 py-3 outline-none focus:ring-2 focus:ring-[#d95d38]" /></label>
+    {error && <p role="alert" className="rounded-xl bg-[#fff0eb] px-4 py-3 text-sm text-[var(--pitlo-error-ink)]">{error}</p>}
+    <button type="submit" disabled={loading} className="w-full border border-[var(--pitlo-ink)] bg-[var(--pitlo-ink)] px-4 py-3 font-semibold text-white hover:border-[#d95d38] hover:bg-[#d95d38] disabled:cursor-not-allowed disabled:opacity-60">{loading ? "Please wait…" : mode === "login" ? "Log in" : "Create account"}</button>
   </form>;
 }

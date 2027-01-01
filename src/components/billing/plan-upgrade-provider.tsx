@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  initializePaddle,
-  type Paddle,
-  type PaddleEventData,
-} from "@paddle/paddle-js";
+import type { Paddle } from "@paddle/paddle-js";
 import {
   createContext,
   useCallback,
@@ -15,6 +11,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  initializePaddleClient,
+  subscribePaddleEvents,
+} from "@/lib/paddle/client";
 import {
   availableUpgradePlans,
   FEATURE_MINIMUM_PLAN,
@@ -260,48 +260,46 @@ export function PlanUpgradeProvider({
   useEffect(() => {
     if (!feature || !canInitialize || paddle) return;
     let active = true;
-    initializePaddle({
+    initializePaddleClient({
       token: clientToken,
-      environment: "production",
-      eventCallback: (event: PaddleEventData) => {
-        const quote = checkoutQuoteRef.current;
-        if (event.data && quote) {
-          const item = event.data.items[0];
-          const matchesQuote =
-            event.data.currency_code === quote.currencyCode &&
-            String(event.data.totals.total) === quote.total &&
-            event.data.items.length === 1 &&
-            item?.price_id === quote.priceId &&
-            item.quantity === 1;
-          if (!matchesQuote) {
-            paddleRef.current?.Checkout.close();
-            setCheckoutOpen(false);
-            setCheckoutError(
-              "The checkout price changed. Close checkout and review the plan price again.",
-            );
-            checkoutQuoteRef.current = null;
-          }
-        }
-        if (event.name === "checkout.closed") {
-          checkoutQuoteRef.current = null;
-          setCheckoutOpen(false);
-        }
-      },
-    })
-      .then((instance) => {
-        if (active && instance) {
-          paddleRef.current = instance;
-          setPaddle(instance);
-        }
-        else if (active) setPaddleError("Paddle Checkout could not be initialized.");
-      })
-      .catch(() => {
-        if (active) setPaddleError("Paddle Checkout could not be initialized.");
-      });
+      environment,
+    }).then((instance) => {
+      if (active && instance) {
+        paddleRef.current = instance;
+        setPaddle(instance);
+      } else if (active) {
+        setPaddleError("Paddle Checkout could not be initialized.");
+      }
+    });
     return () => {
       active = false;
     };
-  }, [canInitialize, clientToken, feature, paddle]);
+  }, [canInitialize, clientToken, environment, feature, paddle]);
+
+  useEffect(() => subscribePaddleEvents((event) => {
+    const quote = checkoutQuoteRef.current;
+    if (event.data && quote) {
+      const item = event.data.items[0];
+      const matchesQuote =
+        event.data.currency_code === quote.currencyCode &&
+        String(event.data.totals.total) === quote.total &&
+        event.data.items.length === 1 &&
+        item?.price_id === quote.priceId &&
+        item.quantity === 1;
+      if (!matchesQuote) {
+        paddleRef.current?.Checkout.close();
+        setCheckoutOpen(false);
+        setCheckoutError(
+          "The checkout price changed. Close checkout and review the plan price again.",
+        );
+        checkoutQuoteRef.current = null;
+      }
+    }
+    if (event.name === "checkout.closed") {
+      checkoutQuoteRef.current = null;
+      setCheckoutOpen(false);
+    }
+  }), []);
 
   useEffect(() => {
     if (!feature || !targetPlan || !paddle) return;
@@ -487,7 +485,7 @@ export function PlanUpgradeProvider({
       {children}
       {feature && (
         <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-[#17201b]/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-[var(--pitlo-ink)]/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) dismiss();
           }}
@@ -496,11 +494,11 @@ export function PlanUpgradeProvider({
             role="dialog"
             aria-modal="true"
             aria-labelledby="plan-upgrade-title"
-            className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-[#f7f7f5] p-5 shadow-2xl sm:rounded-3xl sm:p-8"
+            className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-[var(--pitlo-ivory)] p-5 shadow-2xl sm:rounded-3xl sm:p-8"
           >
             <header className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#e45b35]">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--pitlo-clay-ink)]">
                   PITLO plans
                 </p>
                 <h2
@@ -511,7 +509,7 @@ export function PlanUpgradeProvider({
                     ? "Choose your plan"
                     : `Unlock ${featureLabel}`}
                 </h2>
-                <p className="mt-2 text-sm leading-6 text-[#647068]">
+                <p className="mt-2 text-sm leading-6 text-[var(--pitlo-muted)]">
                   {PLAN_LABELS[minimumPlan ?? "starter"]} or higher is required.
                   Choose the plan that fits your workflow.
                 </p>
@@ -520,7 +518,7 @@ export function PlanUpgradeProvider({
                 type="button"
                 aria-label="Close upgrade dialog"
                 onClick={dismiss}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#d8ddd7] bg-white text-xl text-[#334038] hover:border-[#e45b35]"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--pitlo-stone)] bg-white text-xl text-[var(--pitlo-ink)] hover:border-[var(--pitlo-clay-ink)]"
               >
                 ×
               </button>
@@ -532,7 +530,7 @@ export function PlanUpgradeProvider({
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[22rem] text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#e4e7e2] text-xs text-[#8b968d]">
+                      <tr className="border-b border-[var(--pitlo-line)] text-xs text-[var(--pitlo-olive-ink)]">
                         <th className="py-2 pr-3 font-medium">Included benefit</th>
                         <th className="px-2 py-2 text-center font-medium">
                           {PLAN_LABELS[currentPlan]}
@@ -546,11 +544,11 @@ export function PlanUpgradeProvider({
                       {targetPlan &&
                         PLAN_BENEFITS[targetPlan].map((benefit) => (
                           <tr key={benefit} className="border-b border-[#edf0ec] last:border-0">
-                            <td className="py-2.5 pr-3 text-[#334038]">{benefit}</td>
-                            <td className="px-2 py-2.5 text-center text-[#8b968d]">
+                            <td className="py-2.5 pr-3 text-[var(--pitlo-ink)]">{benefit}</td>
+                            <td className="px-2 py-2.5 text-center text-[var(--pitlo-olive-ink)]">
                               {PLAN_BENEFITS[currentPlan].includes(benefit) ? "✓" : "—"}
                             </td>
-                            <td className="px-2 py-2.5 text-center font-semibold text-[#327044]">✓</td>
+                            <td className="px-2 py-2.5 text-center font-semibold text-[var(--pitlo-olive-ink)]">✓</td>
                           </tr>
                         ))}
                     </tbody>
@@ -560,7 +558,7 @@ export function PlanUpgradeProvider({
 
               <section className="rounded-2xl bg-white p-4 sm:p-5">
                 <h3 className="font-semibold">Choose your upgrade</h3>
-                <label className="mt-4 block text-sm font-medium text-[#334038]">
+                <label className="mt-4 block text-sm font-medium text-[var(--pitlo-ink)]">
                   Plan
                   <select
                     value={targetPlan ?? ""}
@@ -569,7 +567,7 @@ export function PlanUpgradeProvider({
                       setReviewSummary(null);
                       setCheckoutError("");
                     }}
-                    className="mt-2 w-full rounded-xl border border-[#d8ddd7] bg-white px-3 py-3"
+                    className="mt-2 w-full rounded-xl border border-[var(--pitlo-stone)] bg-white px-3 py-3"
                   >
                     {eligibleTargets.map((plan) => (
                       <option key={plan} value={plan}>
@@ -578,7 +576,7 @@ export function PlanUpgradeProvider({
                     ))}
                   </select>
                 </label>
-                <div className="mt-4 grid grid-cols-2 rounded-xl bg-[#f1f1ec] p-1">
+                <div className="mt-4 grid grid-cols-2 rounded-xl bg-[var(--pitlo-paper)] p-1">
                   {(["month", "year"] as const).map((period) => (
                     <button
                       key={period}
@@ -590,8 +588,8 @@ export function PlanUpgradeProvider({
                       aria-pressed={billingPeriod === period}
                       className={`rounded-lg px-3 py-2.5 text-sm font-semibold ${
                         billingPeriod === period
-                          ? "bg-white text-[#17201b] shadow-sm"
-                          : "text-[#647068]"
+                          ? "bg-white text-[var(--pitlo-ink)] shadow-sm"
+                          : "text-[var(--pitlo-muted)]"
                       }`}
                     >
                       {period === "month" ? "Monthly" : "Yearly"}
@@ -605,7 +603,7 @@ export function PlanUpgradeProvider({
                         ? "Price unavailable"
                         : "Loading price…")}
                   </p>
-                  <p className="mt-1 text-sm text-[#647068]">
+                  <p className="mt-1 text-sm text-[var(--pitlo-muted)]">
                     per {billingPeriod === "month" ? "month" : "year"}
                     {hasActiveSubscription
                       ? " · Paddle will apply the reviewed plan-change amount"
@@ -615,23 +613,23 @@ export function PlanUpgradeProvider({
                   </p>
                 </div>
                 {hasActiveSubscription && reviewSummary && (
-                  <p className="mt-2 rounded-xl bg-[#fff4ed] p-3 text-sm text-[#8f4a31]">
+                  <p className="mt-2 rounded-xl bg-[var(--pitlo-warm)] p-3 text-sm text-[var(--pitlo-clay-ink)]">
                     {reviewSummary.action === "charge" ? "Prorated charge" : "Prorated credit"}{" "}
                     today: {formatProration(reviewSummary.amount, reviewSummary.currencyCode)}.
                     Confirm to apply this change through Paddle.
                   </p>
                 )}
                 {!canInitialize && (
-                  <p role="status" className="mt-3 rounded-xl bg-[#fff4ed] p-3 text-sm text-[#8f4a31]">
+                  <p role="status" className="mt-3 rounded-xl bg-[var(--pitlo-warm)] p-3 text-sm text-[var(--pitlo-clay-ink)]">
                     Paddle checkout is temporarily unavailable while billing is configured.
                   </p>
                 )}
-                {paddleError && <p role="alert" className="mt-3 text-sm text-[#b44325]">{paddleError}</p>}
+                {paddleError && <p role="alert" className="mt-3 text-sm text-[var(--pitlo-error-ink)]">{paddleError}</p>}
                 {selectedPriceConfigurationMissing && (
-                  <p role="status" className="mt-3 text-sm text-[#b44325]">This Paddle plan and billing period are not configured.</p>
+                  <p role="status" className="mt-3 text-sm text-[var(--pitlo-error-ink)]">This Paddle plan and billing period are not configured.</p>
                 )}
-                {selectedPriceError && <p role="alert" className="mt-3 text-sm text-[#b44325]">{selectedPriceError}</p>}
-                {checkoutError && <p role="alert" className="mt-3 text-sm text-[#b44325]">{checkoutError}</p>}
+                {selectedPriceError && <p role="alert" className="mt-3 text-sm text-[var(--pitlo-error-ink)]">{selectedPriceError}</p>}
+                {checkoutError && <p role="alert" className="mt-3 text-sm text-[var(--pitlo-error-ink)]">{checkoutError}</p>}
                 <button
                   type="button"
                   onClick={() => void (reviewSummary ? confirmUpgrade() : beginUpgrade())}
@@ -644,7 +642,7 @@ export function PlanUpgradeProvider({
                     !canInitialize ||
                     (!paddle && !hasActiveSubscription)
                   }
-                  className="mt-5 w-full rounded-xl bg-[#e45b35] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#c94b29] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="mt-5 w-full rounded-xl bg-[var(--pitlo-clay-ink)] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[var(--pitlo-clay-ink)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {pending
                     ? "Please wait…"
@@ -654,7 +652,7 @@ export function PlanUpgradeProvider({
                         ? "Review plan change"
                         : "Continue to Paddle Checkout"}
                 </button>
-                <p className="mt-3 text-center text-xs leading-5 text-[#8b968d]">
+                <p className="mt-3 text-center text-xs leading-5 text-[var(--pitlo-olive-ink)]">
                   {hasActiveSubscription
                     ? "Existing subscriptions are changed through Paddle with a price preview first."
                     : "Your 7-day trial and first billing date are confirmed in Paddle Checkout."}

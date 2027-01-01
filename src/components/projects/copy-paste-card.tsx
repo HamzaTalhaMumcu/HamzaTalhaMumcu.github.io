@@ -16,7 +16,7 @@ function CopyButton({ label, value }: { label: string; value: string }) {
       window.setTimeout(() => setFailed(false), 2200);
     }
   }
-  return <button type="button" onClick={copy} className="rounded-lg border border-[#d8ddd7] px-2.5 py-1 text-xs font-semibold text-[#647068] hover:border-[#e45b35] hover:text-[#e45b35]">{failed ? "Copy failed" : copied ? "Copied" : label}</button>;
+  return <button type="button" onClick={copy} className="rounded-lg border border-[var(--pitlo-stone)] px-2.5 py-1 text-xs font-semibold text-[var(--pitlo-muted)] hover:border-[var(--pitlo-clay-ink)] hover:text-[var(--pitlo-clay-ink)]">{failed ? "Copy failed" : copied ? "Copied" : label}</button>;
 }
 
 export function CopyPasteCard({
@@ -32,23 +32,23 @@ export function CopyPasteCard({
 }) {
   const all = [title, body, cta].filter(Boolean).join("\n\n");
   return (
-    <article className="rounded-2xl border border-[#e4e7e2] p-5">
+    <article className="rounded-2xl border border-[var(--pitlo-line)] p-5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">Copy-paste creative</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">Copy-paste creative</p>
         <CopyButton label="Copy all" value={all} />
       </div>
-      {angle && <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[#e45b35]">{angle}</p>}
+      {angle && <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-clay-ink)]">{angle}</p>}
       {[
         ["Hook", title],
         ["Primary text", body],
         ["Headline / CTA", cta],
       ].filter(([, value]) => value).map(([label, value]) => (
-        <div key={label} className="mt-4 rounded-xl bg-[#f1f1ec] p-3">
+        <div key={label} className="mt-4 rounded-xl bg-[var(--pitlo-paper)] p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">{label}</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--pitlo-olive-ink)]">{label}</p>
             <CopyButton label="Copy" value={value as string} />
           </div>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#334038]">{value}</p>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[var(--pitlo-ink)]">{value}</p>
         </div>
       ))}
     </article>

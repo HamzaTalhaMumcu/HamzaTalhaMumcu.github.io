@@ -3,47 +3,229 @@ import { createClient } from "@/lib/supabase/server";
 import { PLAN_LIMITS } from "@/lib/billing/config";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   const { q } = await searchParams;
   const search = q?.trim().toLowerCase() ?? "";
-  const [{ data: allProjects, error }, { data: usage }, { data: subscription }] = await Promise.all([
-    supabase.from("projects").select("*").eq("user_id", user?.id ?? "").order("updated_at", { ascending: false }),
-    supabase.from("ai_usage").select("generations, period_start").eq("user_id", user?.id ?? "").maybeSingle(),
-    supabase.from("subscriptions").select("plan_id, status, cancelled, provider_subscription_id").eq("user_id", user?.id ?? "").maybeSingle(),
+  const [
+    { data: allProjects, error },
+    { data: usage },
+    { data: subscription },
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("*")
+      .eq("user_id", user?.id ?? "")
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("ai_usage")
+      .select("generations, period_start")
+      .eq("user_id", user?.id ?? "")
+      .maybeSingle(),
+    supabase
+      .from("subscriptions")
+      .select("plan_id, status, cancelled, provider_subscription_id")
+      .eq("user_id", user?.id ?? "")
+      .maybeSingle(),
   ]);
   const projects = search
-    ? allProjects?.filter((project) => [project.name, project.product_url, project.product_description, project.ad_request].some((value) => value?.toLowerCase().includes(search)))
+    ? allProjects?.filter((project) =>
+        [
+          project.name,
+          project.product_url,
+          project.product_description,
+          project.ad_request,
+        ].some((value) => value?.toLowerCase().includes(search)),
+      )
     : allProjects;
   const activePlan = await resolvePaddleEntitledPlan(subscription);
   const quota = PLAN_LIMITS[activePlan].analyses;
-  const used = usage?.generations ?? 0;
+  const currentPeriod = new Date().toISOString().slice(0, 7);
+  const usageIsCurrent =
+    typeof usage?.period_start === "string" &&
+    usage.period_start.slice(0, 7) === currentPeriod;
+  const used = usageIsCurrent ? usage.generations : 0;
 
-  return <main className="min-h-screen mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
-    <section className="relative overflow-hidden rounded-[2rem] bg-[#17201b] px-6 py-8 text-white shadow-xl shadow-[#17201b]/10 sm:px-10 sm:py-10">
-      <div className="absolute -right-20 -top-28 h-72 w-72 rounded-full bg-[#e45b35]/25 blur-3xl" />
-      <div className="relative flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+  return (
+    <main className="pitlo-app-page min-h-[calc(100vh-4.5rem)]">
+      <header className="flex flex-col justify-between gap-6 border-b border-[#c9c7bd] pb-7 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#f0a084]">Your workspace</p>
-          <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">Turn your next idea into a campaign.</h1>
-          <p className="mt-4 max-w-xl leading-7 text-[#c7d0c9]">Start with a product URL. PITLO will help you find the angle, audience, and creative direction.</p>
+          <p className="pitlo-kicker">Workspace / Projects</p>
+          <h1 className="pitlo-display mt-3 max-w-3xl text-4xl leading-tight sm:text-5xl">
+            Make the next campaign easier to start.
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-[#5f625a]">
+            Keep product context, campaign thinking, and creative work in one
+            place.
+          </p>
         </div>
-        <Link href="/projects/new" className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#f0714e]">New project <span className="ml-2 text-lg">+</span></Link>
-      </div>
-    </section>
+        <Link href="/projects/new" className="pitlo-primary-button shrink-0">
+          New project <span aria-hidden="true">+</span>
+        </Link>
+      </header>
 
-    <section className="mt-6 grid gap-4 sm:grid-cols-3">
-      <div className="rounded-2xl bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">Projects</p><p className="mt-2 text-3xl font-semibold text-[#17201b]">{allProjects?.length ?? 0}</p><p className="mt-1 text-sm text-[#647068]">Ideas in your workspace</p></div>
-      <div className="rounded-2xl bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8b968d]">AI analyses this month</p><p className="mt-2 text-3xl font-semibold text-[#17201b]">{used}<span className="text-lg text-[#8b968d]"> / {quota}</span></p><p className="mt-1 text-sm text-[#647068]">Generations used</p></div>
-      <div className="rounded-2xl bg-[#f0e5d8] p-5 shadow-sm"><p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#8f4a31]">Remaining</p><p className="mt-2 text-3xl font-semibold text-[#a14a36]">{Math.max(0, quota - used)}</p><p className="mt-1 text-sm text-[#8f4a31]">AI analyses available</p></div>
-    </section>
+      <section
+        aria-label="Workspace usage"
+        className="mt-6 grid border-y border-[#c9c7bd] sm:grid-cols-3"
+      >
+        <div className="border-b border-[#c9c7bd] py-4 sm:border-b-0 sm:border-r sm:pr-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#74785c]">
+            Projects
+          </p>
+          <p className="mt-2 text-3xl font-semibold">
+            {allProjects?.length ?? 0}
+          </p>
+          <p className="mt-1 text-xs text-[#5f625a]">In this workspace</p>
+        </div>
+        <div className="border-b border-[#c9c7bd] py-4 sm:border-b-0 sm:border-r sm:px-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#74785c]">
+            Analyses this month
+          </p>
+          <p className="mt-2 text-3xl font-semibold">
+            {used}
+            <span className="text-base font-normal text-[#5f625a]">
+              {" "}
+              / {quota}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-[#5f625a]">Generations used</p>
+        </div>
+        <div className="py-4 sm:pl-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#74785c]">
+            Available
+          </p>
+          <p className="mt-2 text-3xl font-semibold text-[#74785c]">
+            {Math.max(0, quota - used)}
+          </p>
+          <p className="mt-1 text-xs text-[#5f625a]">Analyses this month</p>
+        </div>
+      </section>
 
-    <div className="mt-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-      <div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Projects</p><h2 className="mt-1 text-2xl font-semibold">Your active work</h2></div>
-      <form className="flex w-full gap-3 sm:w-auto" method="get"><input name="q" defaultValue={q ?? ""} placeholder="Search projects..." className="min-w-0 flex-1 rounded-xl border border-[#d8ddd7] bg-white px-4 py-3 outline-none focus:border-[#e45b35] sm:w-64" /><button className="rounded-xl border border-[#d8ddd7] px-4 py-3 font-semibold text-[#334038] hover:border-[#e45b35] hover:text-[#e45b35]">Search</button></form>
-    </div>
+      <section className="mt-9">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <p className="pitlo-kicker">Your work</p>
+            <h2 className="pitlo-display mt-2 text-3xl">Projects</h2>
+          </div>
+          <form
+            className="flex w-full gap-2 sm:w-auto"
+            method="get"
+            role="search"
+            aria-label="Search projects"
+          >
+            <label className="sr-only" htmlFor="project-search">
+              Search projects
+            </label>
+            <input
+              id="project-search"
+              name="q"
+              defaultValue={q ?? ""}
+              placeholder="Search projects"
+              className="min-w-0 flex-1 border border-[#c9c7bd] bg-[#faf9f5] px-3 py-2.5 text-sm sm:w-64"
+            />
+            <button type="submit" className="pitlo-secondary-button">
+              Search
+            </button>
+          </form>
+        </div>
 
-    {error ? <p className="mt-6 rounded-xl bg-[#fff0eb] p-4 text-[#b44325]">Could not load projects. Please try again.</p> : projects?.length ? <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">{projects.map((project) => <Link key={project.id} href={`/projects/${project.id}`} className="group rounded-2xl border border-[#e4e7e2] bg-white p-5 shadow-sm hover:-translate-y-0.5 hover:border-[#e45b35] hover:shadow-md"><div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f0e5d8] text-lg text-[#a14a36]">✦</div><div className="min-w-0"><h3 className="truncate font-semibold group-hover:text-[#e45b35]">{project.name}</h3><span className="mt-1 inline-flex rounded-full bg-[#d8eadb] px-2.5 py-1 text-xs font-semibold text-[#327044]">Active</span></div></div><span className="text-[#a5afa7]">→</span></div><p className="mt-6 line-clamp-2 text-sm leading-6 text-[#647068]">{project.product_description || project.product_url || "Add product details to get started."}</p><div className="mt-5 flex items-center justify-between gap-3 text-xs text-[#8b968d]"><span>Created {new Date(project.created_at).toLocaleDateString("en-US")}</span><span>{new Date(project.updated_at).toLocaleDateString("en-US")}</span></div></Link>)}</div> : <div className="mt-5 grid gap-4 lg:grid-cols-[1.3fr_.7fr]"><div className="rounded-3xl bg-white p-8 shadow-sm sm:p-12"><div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f0e5d8] text-xl text-[#a14a36]">✦</div><h2 className="mt-6 text-2xl font-semibold">{search ? "No matching projects" : "Your first project starts here"}</h2><p className="mt-2 max-w-md leading-7 text-[#647068]">{search ? "Try a different search term." : "Add a product URL and let PITLO turn it into a clear, actionable advertising direction."}</p>{search ? <Link href="/dashboard" className="mt-6 inline-flex rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]">Clear search</Link> : <Link href="/projects/new" className="mt-6 inline-flex rounded-xl bg-[#e45b35] px-5 py-3 font-semibold text-white hover:bg-[#c94b29]">Create a project</Link>}</div><div className="rounded-3xl bg-[#d8eadb] p-8"><p className="text-sm font-semibold uppercase tracking-[0.15em] text-[#327044]">How it works</p><div className="mt-6 space-y-5 text-sm text-[#334038]"><div><p className="font-semibold">01. Add your product</p><p className="mt-1 leading-6 text-[#52725a]">Share a URL and a little context.</p></div><div><p className="font-semibold">02. Find your angle</p><p className="mt-1 leading-6 text-[#52725a]">Get audience and positioning insights.</p></div><div><p className="font-semibold">03. Build the campaign</p><p className="mt-1 leading-6 text-[#52725a]">Start with hooks and ad copy.</p></div></div></div></div>}
-  </main>;
+        {error ? (
+          <p
+            role="alert"
+            className="mt-5 border border-[#d95d38]/40 bg-[#fff0eb] p-4 text-sm"
+          >
+            Could not load projects. Refresh the page to try again.
+          </p>
+        ) : projects?.length ? (
+          <div className="mt-5 border-y border-[#c9c7bd]">
+            {projects.map((project) => (
+              <Link
+                key={project.id}
+                href={`/projects/${project.id}`}
+                className="group grid gap-2 border-b border-[#d9d7cd] py-5 last:border-b-0 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1.5fr)_auto] sm:items-center sm:gap-6"
+              >
+                <div className="min-w-0">
+                  <h3 className="truncate font-semibold group-hover:text-[#d95d38]">
+                    {project.name}
+                  </h3>
+                  <p className="mt-1 truncate text-xs text-[#5f625a]">
+                    {project.product_url || "Product URL not added"}
+                  </p>
+                </div>
+                <p className="line-clamp-2 text-sm leading-6 text-[#5f625a]">
+                  {project.product_description ||
+                    project.ad_request ||
+                    "Add product details to get started."}
+                </p>
+                <span className="flex items-center justify-between gap-4 text-xs text-[#74785c] sm:text-right">
+                  <span>
+                    Updated{" "}
+                    {new Date(project.updated_at).toLocaleDateString("en-US")}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="text-lg text-[#d95d38] group-hover:translate-x-1"
+                  >
+                    →
+                  </span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-5 grid border-y border-[#c9c7bd] lg:grid-cols-[1.2fr_.8fr]">
+            <div className="py-8 pr-0 sm:py-10 lg:pr-10">
+              <p className="font-mono text-sm text-[#d95d38]">01 / Start here</p>
+              <h3 className="pitlo-display mt-4 max-w-xl text-3xl leading-tight">
+                {search ? "No projects match that search." : "Create your first project."}
+              </h3>
+              <p className="mt-3 max-w-lg text-sm leading-6 text-[#5f625a]">
+                {search
+                  ? "Try another name, product URL, or description."
+                  : "Add a product URL and a little context. PITLO will help organize the audience, strategy, and creative starting point."}
+              </p>
+              {search ? (
+                <Link
+                  href="/dashboard"
+                  className="pitlo-secondary-button mt-6"
+                >
+                  Clear search
+                </Link>
+              ) : (
+                <Link href="/projects/new" className="pitlo-primary-button mt-6">
+                  Create a project <span aria-hidden="true">↗</span>
+                </Link>
+              )}
+            </div>
+            {!search && (
+              <ol className="grid border-t border-[#c9c7bd] py-5 sm:grid-cols-3 lg:border-l lg:border-t-0 lg:pl-7">
+                {[
+                  ["01", "Add your product"],
+                  ["02", "Review the direction"],
+                  ["03", "Build the campaign"],
+                ].map(([number, text]) => (
+                  <li
+                    key={number}
+                    className="flex gap-3 py-3 text-sm sm:flex-col sm:py-0"
+                  >
+                    <span className="font-mono text-xs text-[#74785c]">
+                      {number}
+                    </span>
+                    <span className="font-medium">{text}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+      </section>
+    </main>
+  );
 }

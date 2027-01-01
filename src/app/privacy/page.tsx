@@ -66,7 +66,7 @@ const sections = [
     title: "5. Retention and deletion",
     paragraphs: [
       "PITLO retains account, workspace, and billing information while needed to provide the service, maintain records, resolve disputes, and meet applicable legal obligations. The application does not publish a fixed retention schedule.",
-      "You can delete projects through the application. To request access to, correction of, or deletion of account information, submit a message through the in-app Feedback feature or use the support options on the site. Some billing, security, or legal records may need to be retained where required or permitted by law.",
+      "You can delete projects through the application. To request access to, correction of, or deletion of account information, submit a message through the in-app Feedback feature. Some billing, security, or legal records may need to be retained where required or permitted by law.",
     ],
   },
   {
@@ -78,7 +78,7 @@ const sections = [
   {
     title: "7. Your privacy rights",
     paragraphs: [
-      "Depending on where you live, you may have rights to access, correct, delete, export, restrict, or object to certain processing of your personal information, and to complain to a data-protection authority. Contact PITLO through the support options on the site or the in-app Feedback feature to make a request. We may need to verify your identity before responding.",
+      "Depending on where you live, you may have rights to access, correct, delete, export, restrict, or object to certain processing of your personal information, and to complain to a data-protection authority. Account holders can use the in-app Feedback feature to make a request. We may need to verify your identity before responding.",
     ],
   },
   {
@@ -90,7 +90,7 @@ const sections = [
   {
     title: "9. Contact",
     paragraphs: [
-      "For privacy questions or requests, use the support options on the site. Account holders can also submit a message through the in-app Feedback feature.",
+      "For privacy questions or requests, account holders can submit a message through the in-app Feedback feature.",
     ],
   },
 ];
@@ -98,27 +98,27 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <>
-      <main className="min-h-screen bg-[#f7f7f5] px-5 py-8 text-[#17201b] sm:px-6 sm:py-12">
+      <main className="pitlo-legal-page min-h-screen bg-[var(--pitlo-ivory)] px-5 py-8 text-[var(--pitlo-ink)] sm:px-6 sm:py-12">
         <div className="mx-auto max-w-3xl">
           <div className="flex items-center justify-between">
             <Link href="/" className="text-xl font-bold tracking-tight">
-              PITLO<span className="text-[#e45b35]">.</span>
+              PITLO<span className="text-[var(--pitlo-clay-ink)]">.</span>
             </Link>
             <Link
               href="/"
-              className="text-sm font-semibold text-[#647068] hover:text-[#e45b35]"
+              className="text-sm font-semibold text-[var(--pitlo-muted)] hover:text-[var(--pitlo-clay-ink)]"
             >
               Back to home
             </Link>
           </div>
           <article className="mt-10 rounded-[2rem] bg-white p-7 shadow-sm sm:p-12">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[var(--pitlo-clay-ink)]">
               Legal
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
               Privacy Policy
             </h1>
-            <p className="mt-5 leading-7 text-[#647068]">
+            <p className="mt-5 leading-7 text-[var(--pitlo-muted)]">
               This Policy describes the information PITLO processes, how it is
               used, and the choices available to you.
             </p>
@@ -126,14 +126,14 @@ export default function PrivacyPage() {
               {sections.map((section) => (
                 <section key={section.title}>
                   <h2 className="text-xl font-semibold">{section.title}</h2>
-                  <div className="mt-3 space-y-4 leading-7 text-[#647068]">
+                  <div className="mt-3 space-y-4 leading-7 text-[var(--pitlo-muted)]">
                     {section.paragraphs.map((paragraph, index) => (
                       <p key={index}>{paragraph}</p>
                     ))}
                   </div>
                 </section>
               ))}
-              <p className="text-sm text-[#8b968d]">
+              <p className="text-sm text-[var(--pitlo-olive-ink)]">
                 Effective date: December 3, 2026.
               </p>
             </div>

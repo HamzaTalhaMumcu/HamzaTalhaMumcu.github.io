@@ -10,9 +10,21 @@ export const metadata: Metadata = {
 };
 
 const features = [
-  { icon: "◒", title: "Understand your audience", text: "Turn product context into a clear audience, pain points, and promise." },
-  { icon: "✦", title: "Find your angle", text: "Build a focused strategy with channels, messaging pillars, and creative directions." },
-  { icon: "↗", title: "Create with confidence", text: "Start every campaign with hooks and ad copy ready for your next experiment." },
+  {
+    number: "01",
+    title: "Read the offer",
+    text: "Turn product context into an audience, a clear promise, and useful differentiators.",
+  },
+  {
+    number: "02",
+    title: "Set a direction",
+    text: "Build a practical strategy with channels, messaging pillars, and creative angles.",
+  },
+  {
+    number: "03",
+    title: "Make the first draft",
+    text: "Start from hooks and ad copy you can refine into your next test.",
+  },
 ];
 
 export default async function Home() {
@@ -44,21 +56,198 @@ export default async function Home() {
     ],
   };
 
-  return <>
-    <main className="min-h-screen overflow-hidden bg-[#f7f7f5] text-[#17201b]">
-    <script
-      type="application/ld+json"
-      nonce={nonce}
-      dangerouslySetInnerHTML={{
-        __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
-      }}
-    />
-    <nav className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5 sm:px-6 sm:py-6"><Link href="/" className="text-xl font-bold tracking-tight">PITLO<span className="text-[#e45b35]">.</span></Link><div className="flex items-center gap-2 sm:gap-3"><Link href="/pricing" className="hidden rounded-full px-3 py-2 text-sm font-medium hover:bg-white sm:inline-flex">Pricing</Link><Link href="/login" className="rounded-full px-3 py-2 text-sm font-medium hover:bg-white sm:px-4">Log in</Link><Link href="/signup" className="rounded-full bg-[#17201b] px-4 py-2 text-sm font-medium text-white hover:bg-[#2b3d32] sm:px-5">Start free</Link></div></nav>
-    <section className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-12 sm:px-6 sm:pb-24 sm:pt-20 lg:grid-cols-[1.05fr_.95fr] lg:items-center"><div className="absolute -left-32 top-20 h-72 w-72 rounded-full bg-[#e45b35]/10 blur-3xl" /><div className="relative"><p className="mb-5 text-sm font-semibold uppercase tracking-[0.2em] text-[#e45b35]">Your AI advertising team</p><h1 className="max-w-2xl text-5xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-7xl">Build ads from a product you understand.</h1><p className="mt-6 max-w-xl text-lg leading-8 text-[#647068]">PITLO turns your product into a clear audience, strategy, and set of creative directions—so you can market with confidence.</p><Link href="/signup" className="mt-8 inline-flex rounded-full bg-[#e45b35] px-6 py-3.5 font-semibold text-white shadow-sm hover:bg-[#c94b29]">Create your first project <span className="ml-2">→</span></Link></div><div className="relative rounded-[2rem] bg-[#17201b] p-4 shadow-2xl shadow-[#17201b]/15 sm:p-5"><div className="rounded-2xl bg-[#f1f1ec] p-5 sm:p-6"><div className="flex items-center justify-between border-b border-[#d9ddd6] pb-5"><span className="font-semibold">Product snapshot</span><span className="rounded-full bg-[#d8eadb] px-3 py-1 text-xs font-medium text-[#327044]">Ready to explore</span></div><div className="space-y-5 py-6"><div><p className="text-xs font-semibold uppercase tracking-wider text-[#8b968d]">What it solves</p><p className="mt-1 text-lg font-medium">A simpler way to stay consistent with your marketing.</p></div><div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-white p-4"><p className="text-xs text-[#8b968d]">Audience</p><p className="mt-2 font-medium">Growing teams</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs text-[#8b968d]">Core angle</p><p className="mt-2 font-medium">Clarity over noise</p></div></div></div></div></div></section>
-    <section className="bg-white px-5 py-16 sm:px-6 sm:py-20"><div className="mx-auto max-w-6xl"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#e45b35]">Everything in one place</p><h2 className="mt-3 max-w-xl text-3xl font-semibold tracking-tight sm:text-4xl">From a blank page to a campaign worth testing.</h2><div className="mt-10 grid gap-4 md:grid-cols-3">{features.map((feature) => <article key={feature.title} className="rounded-2xl border border-[#e4e7e2] bg-[#f7f7f5] p-6"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f0e5d8] text-xl text-[#a14a36]">{feature.icon}</div><h3 className="mt-6 text-lg font-semibold">{feature.title}</h3><p className="mt-2 leading-7 text-[#647068]">{feature.text}</p></article>)}</div></div></section>
-    <section className="bg-[#d8eadb] px-5 py-16 sm:px-6 sm:py-20"><div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[.8fr_1.2fr]"><div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#327044]">How it works</p><h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">A clearer path to your next ad.</h2></div><div className="grid gap-4 sm:grid-cols-3">{["Add your product URL and context.", "Get your audience, positioning, and strategy.", "Use the hooks and copy to start testing."].map((text, index) => <div key={text} className="rounded-2xl bg-white/70 p-5"><p className="text-sm font-semibold text-[#e45b35]">0{index + 1}</p><p className="mt-8 font-medium leading-6">{text}</p></div>)}</div></div></section>
-    <section className="bg-[#17201b] px-5 py-16 text-white sm:px-6 sm:py-20"><div className="mx-auto flex max-w-6xl flex-col justify-between gap-8 sm:flex-row sm:items-center"><div><p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#f0a084]">Ready when you are</p><h2 className="mt-3 max-w-lg text-3xl font-semibold tracking-tight sm:text-4xl">Make your next campaign easier to start.</h2></div><Link href="/signup" className="inline-flex shrink-0 rounded-full bg-[#e45b35] px-6 py-3.5 font-semibold text-white hover:bg-[#f0714e]">Start building free →</Link></div></section>
-    </main>
-    <SiteFooter />
-  </>;
+  return (
+    <>
+      <main className="pitlo-marketing min-h-screen overflow-hidden bg-[#f2f0e8] text-[var(--pitlo-ink)]">
+        <script
+          type="application/ld+json"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+          }}
+        />
+        <nav
+          aria-label="Main navigation"
+          className="mx-auto flex max-w-[90rem] items-center justify-between border-b border-[#c9c7bd] px-5 py-5 sm:px-8"
+        >
+          <Link href="/" className="text-xl font-bold tracking-tight">
+            PITLO<span className="text-[#d95d38]">.</span>
+          </Link>
+          <div className="flex items-center gap-2 sm:gap-5">
+            <Link
+              href="/pricing"
+              className="hidden px-3 py-2 text-sm font-medium hover:text-[var(--pitlo-clay-ink)] sm:inline-flex"
+            >
+              Pricing
+            </Link>
+            <Link
+              href="/login"
+              className="px-3 py-2 text-sm font-medium hover:text-[var(--pitlo-clay-ink)]"
+            >
+              Log in
+            </Link>
+            <Link href="/signup" className="pitlo-primary-button">
+              Start free <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </nav>
+
+        <section className="mx-auto grid max-w-[90rem] gap-12 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:gap-16 lg:py-24">
+          <div>
+            <p className="pitlo-kicker">Advertising &amp; business operations</p>
+            <h1 className="pitlo-display mt-6 max-w-3xl text-5xl leading-[1.02] sm:text-7xl">
+              Good campaigns start with a clear point of view.
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-[#5f625a]">
+              PITLO turns the details of your product into a focused audience,
+              an advertising direction, and a useful first set of creative.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/signup" className="pitlo-primary-button">
+                Create a project <span aria-hidden="true">↗</span>
+              </Link>
+              <Link href="/pricing" className="pitlo-secondary-button">
+                Compare plans
+              </Link>
+            </div>
+            <p className="mt-5 text-xs leading-5 text-[#5f625a]">
+              Start with a product URL. Keep control of what you publish.
+            </p>
+          </div>
+
+          <div
+            aria-label="Illustrative preview of a campaign workspace"
+            className="relative border border-[var(--pitlo-ink)] bg-[var(--pitlo-ink)] p-3 text-[#f2f0e8] sm:p-5"
+          >
+            <div className="flex items-center justify-between border-b border-white/20 pb-4">
+              <div>
+                <p className="font-mono text-[0.65rem] uppercase tracking-[0.16em] text-[#c9c7bd]">
+                  PITLO / Working view
+                </p>
+                <p className="mt-1 text-sm font-semibold">Campaign brief</p>
+              </div>
+              <span className="border border-[#c9c7bd]/60 px-2.5 py-1 font-mono text-[0.65rem] uppercase tracking-wider text-[#f2f0e8]">
+                Draft
+              </span>
+            </div>
+            <div className="grid gap-6 py-6 sm:grid-cols-[1fr_.8fr] sm:py-8">
+              <div>
+                <p className="pitlo-kicker">Starting point</p>
+                <h2 className="pitlo-display mt-3 text-3xl leading-tight">
+                  One product. A sharper story.
+                </h2>
+                <p className="mt-4 text-sm leading-6 text-[#c9c7bd]">
+                  Organize audience context, positioning, message angles, and
+                  creative in one working brief.
+                </p>
+              </div>
+              <div className="border-l border-white/20 pl-5">
+                <p className="font-mono text-[0.65rem] uppercase tracking-[0.14em] text-[#c9c7bd]">
+                  Brief sections
+                </p>
+                <ol className="mt-3 divide-y divide-white/15 text-sm">
+                  {["Product read", "Audience", "First test", "Creative"].map(
+                    (item, index) => (
+                      <li
+                        key={item}
+                        className="flex items-center justify-between gap-3 py-2.5"
+                      >
+                        <span className="text-[#c9c7bd]">{item}</span>
+                        <span className="font-mono text-xs text-[#d95d38]">
+                          0{index + 1}
+                        </span>
+                      </li>
+                    ),
+                  )}
+                </ol>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/20 pt-4 text-xs text-[#c9c7bd]">
+              <span>Structured for people doing the work.</span>
+              <span className="font-mono uppercase tracking-wider">
+                Example layout
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-y border-[#c9c7bd] bg-[#faf9f5] px-5 py-16 sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-[90rem]">
+            <div className="grid gap-6 border-b border-[#c9c7bd] pb-8 md:grid-cols-[.65fr_1.35fr] md:items-end">
+              <p className="pitlo-kicker">A working system, not a black box</p>
+              <h2 className="pitlo-display max-w-3xl text-4xl leading-tight sm:text-5xl">
+                From product context to a campaign worth testing.
+              </h2>
+            </div>
+            <div className="grid md:grid-cols-3">
+              {features.map((feature) => (
+                <article
+                  key={feature.number}
+                  className="border-b border-[#c9c7bd] py-7 md:border-b-0 md:border-r md:px-6 md:first:pl-0 md:last:border-r-0 md:last:pr-0"
+                >
+                  <span className="font-mono text-sm text-[var(--pitlo-clay-ink)]">
+                    {feature.number}
+                  </span>
+                  <h3 className="mt-5 text-xl font-semibold">{feature.title}</h3>
+                  <p className="mt-3 max-w-sm text-sm leading-6 text-[#5f625a]">
+                    {feature.text}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-[#74785c] px-5 py-16 text-white sm:px-8 sm:py-20">
+          <div className="mx-auto grid max-w-[90rem] gap-10 lg:grid-cols-[.7fr_1.3fr]">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-white">
+                A practical sequence
+              </p>
+              <h2 className="pitlo-display mt-4 max-w-md text-4xl leading-tight sm:text-5xl">
+                Get from blank page to first draft.
+              </h2>
+            </div>
+            <ol className="grid border-t border-white/35 sm:grid-cols-3">
+              {[
+                "Add your product URL and context.",
+                "Review audience, positioning, and strategy.",
+                "Shape the hooks and copy into a test.",
+              ].map((text, index) => (
+                <li
+                  key={text}
+                  className="border-b border-white/35 py-5 sm:border-b-0 sm:border-r sm:px-5 sm:first:pl-0 sm:last:border-r-0"
+                >
+                  <span className="font-mono text-sm text-white">
+                    0{index + 1}
+                  </span>
+                  <p className="mt-7 max-w-xs font-medium leading-6">{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="bg-[#d95d38] px-5 py-14 text-white sm:px-8 sm:py-16">
+          <div className="mx-auto flex max-w-[90rem] flex-col justify-between gap-7 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em]">
+                Build your next brief
+              </p>
+              <h2 className="pitlo-display mt-3 max-w-2xl text-4xl leading-tight sm:text-5xl">
+                Make the next campaign easier to start.
+              </h2>
+            </div>
+            <Link
+              href="/signup"
+              className="inline-flex min-h-12 items-center justify-center border border-white px-5 py-3 font-semibold text-white hover:bg-white hover:text-[var(--pitlo-ink)]"
+            >
+              Start free <span className="ml-2" aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
+    </>
+  );
 }

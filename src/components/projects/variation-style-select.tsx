@@ -27,7 +27,7 @@ export function VariationStyleSelect() {
         }
         setSelected(next.value);
       }}
-      className="ml-2 rounded-lg bg-white px-2 py-1 text-[#17201b]"
+      className="ml-2 rounded-lg bg-white px-2 py-1 text-[var(--pitlo-ink)]"
     >
       {STYLES.map((style) => (
         <option key={style.value} value={style.value}>

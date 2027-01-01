@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
 import { hasPlanFeature } from "@/lib/billing/plan-access";
@@ -13,7 +12,7 @@ function text(formData: FormData, key: string) {
 export async function saveBrandProfile(formData: FormData) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) throw new Error("You must be signed in to save brand context.");
   const { data: subscription, error: subscriptionError } = await supabase
     .from("subscriptions")
     .select("plan_id, status, cancelled, provider_subscription_id")
@@ -42,7 +41,10 @@ export async function saveBrandProfile(formData: FormData) {
       : {}),
   };
   const { error } = await supabase.from("profiles").update(values).eq("id", user.id);
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("Could not save brand context:", error.code ?? "unknown_error");
+    throw new Error("Could not save brand context. Please try again.");
+  }
   revalidatePath("/profile");
 }
 
@@ -54,7 +56,10 @@ export async function saveBrandProfileWithState(
     await saveBrandProfile(formData);
     return { success: "Brand context saved." };
   } catch (error) {
-    console.error("Could not save brand context:", error);
+    console.error(
+      "Could not save brand context:",
+      error instanceof Error ? error.name : "unknown_error",
+    );
     return { error: error instanceof Error ? error.message : "Could not save brand context." };
   }
 }
