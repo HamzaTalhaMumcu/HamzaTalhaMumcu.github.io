@@ -76,6 +76,164 @@ jobs:
             exit "$status"
           fi
 
+      - name: Verify final schema, webhook claims, and RLS
+        shell: bash
+        run: |
+          project_id=$(awk -F '"' '/^project_id = / { print $2; exit }' supabase/config.toml)
+          db_container="supabase_db_${project_id}"
+          docker exec -i "$db_container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d postgres <<'SQL'
+          DO $verify$
+          DECLARE
+            v_count integer;
+            v_version text;
+            v_event_id text := 'ci-verify-' || gen_random_uuid()::text;
+            v_stale_event_id text := 'ci-stale-' || gen_random_uuid()::text;
+            v_release_event_id text := 'ci-release-' || gen_random_uuid()::text;
+            v_claim record;
+            v_retry record;
+            v_old_token uuid;
+            v_new_token uuid;
+          BEGIN
+            SELECT count(*) INTO v_count FROM supabase_migrations.schema_migrations;
+            IF v_count <> 15 THEN
+              RAISE EXCEPTION 'Expected 15 applied migrations, found %', v_count;
+            END IF;
+
+            FOR v_version IN
+              SELECT lpad(required.version_num::text, 4, '0')
+              FROM generate_series(1, 15) AS required(version_num)
+            LOOP
+              IF NOT EXISTS (
+                SELECT 1 FROM supabase_migrations.schema_migrations
+                WHERE version = v_version
+              ) THEN
+                RAISE EXCEPTION 'Missing applied migration %', v_version;
+              END IF;
+            END LOOP;
+
+            IF to_regclass('public.processed_webhooks') IS NULL THEN
+              RAISE EXCEPTION 'processed_webhooks table is missing';
+            END IF;
+            SELECT count(*) INTO v_count
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'processed_webhooks'
+              AND column_name IN ('status', 'claimed_at', 'claim_token');
+            IF v_count <> 3 THEN
+              RAISE EXCEPTION 'Webhook lease columns are incomplete';
+            END IF;
+            IF NOT (
+              SELECT relrowsecurity
+              FROM pg_class
+              WHERE oid = 'public.processed_webhooks'::regclass
+            ) THEN
+              RAISE EXCEPTION 'processed_webhooks RLS is not enabled';
+            END IF;
+            IF NOT (
+              SELECT relrowsecurity
+              FROM pg_class
+              WHERE oid = 'public.subscriptions'::regclass
+            ) THEN
+              RAISE EXCEPTION 'subscriptions RLS is not enabled';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1
+              FROM pg_policies
+              WHERE schemaname = 'public'
+                AND tablename = 'projects'
+                AND policyname = 'Users can manage their projects'
+                AND strpos(qual, 'auth.uid()') > 0
+                AND strpos(qual, 'user_id') > 0
+                AND strpos(with_check, 'auth.uid()') > 0
+                AND strpos(with_check, 'user_id') > 0
+            ) THEN
+              RAISE EXCEPTION 'Project owner RLS policy is missing or incomplete';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1
+              FROM pg_policies
+              WHERE schemaname = 'public'
+                AND tablename = 'subscriptions'
+                AND policyname = 'Users can view their subscription'
+                AND strpos(qual, 'auth.uid()') > 0
+                AND strpos(qual, 'user_id') > 0
+            ) THEN
+              RAISE EXCEPTION 'Subscription owner RLS policy is missing or incomplete';
+            END IF;
+
+            IF has_function_privilege('authenticated', 'public.claim_processed_webhook(text)', 'EXECUTE')
+              OR has_function_privilege('authenticated', 'public.complete_processed_webhook(text,uuid)', 'EXECUTE')
+              OR has_function_privilege('authenticated', 'public.release_processed_webhook(text,uuid)', 'EXECUTE')
+            THEN
+              RAISE EXCEPTION 'Authenticated role can execute a privileged webhook RPC';
+            END IF;
+            IF NOT has_function_privilege('service_role', 'public.claim_processed_webhook(text)', 'EXECUTE')
+              OR NOT has_function_privilege('service_role', 'public.complete_processed_webhook(text,uuid)', 'EXECUTE')
+              OR NOT has_function_privilege('service_role', 'public.release_processed_webhook(text,uuid)', 'EXECUTE')
+            THEN
+              RAISE EXCEPTION 'service_role is missing a webhook RPC grant';
+            END IF;
+
+            SELECT * INTO v_claim FROM public.claim_processed_webhook(v_event_id);
+            IF v_claim.outcome IS DISTINCT FROM 'claimed' OR v_claim.claim_token IS NULL THEN
+              RAISE EXCEPTION 'Initial webhook claim did not succeed';
+            END IF;
+            SELECT * INTO v_retry FROM public.claim_processed_webhook(v_event_id);
+            IF v_retry.outcome IS DISTINCT FROM 'busy' OR v_retry.claim_token IS NOT NULL THEN
+              RAISE EXCEPTION 'Active duplicate claim was not rejected as busy';
+            END IF;
+            IF public.complete_processed_webhook(v_event_id, gen_random_uuid()) THEN
+              RAISE EXCEPTION 'Webhook completion accepted a non-owner token';
+            END IF;
+            IF NOT public.complete_processed_webhook(v_event_id, v_claim.claim_token) THEN
+              RAISE EXCEPTION 'Webhook completion rejected the current owner token';
+            END IF;
+            SELECT * INTO v_retry FROM public.claim_processed_webhook(v_event_id);
+            IF v_retry.outcome IS DISTINCT FROM 'processed' THEN
+              RAISE EXCEPTION 'Completed webhook was not idempotently recognized';
+            END IF;
+
+            SELECT * INTO v_claim FROM public.claim_processed_webhook(v_stale_event_id);
+            v_old_token := v_claim.claim_token;
+            UPDATE public.processed_webhooks
+            SET claimed_at = now() - interval '6 minutes'
+            WHERE event_id = v_stale_event_id;
+            SELECT * INTO v_retry FROM public.claim_processed_webhook(v_stale_event_id);
+            v_new_token := v_retry.claim_token;
+            IF v_retry.outcome IS DISTINCT FROM 'claimed'
+              OR v_new_token IS NULL
+              OR v_new_token = v_old_token
+            THEN
+              RAISE EXCEPTION 'Stale webhook claim was not safely recovered';
+            END IF;
+            IF public.complete_processed_webhook(v_stale_event_id, v_old_token) THEN
+              RAISE EXCEPTION 'Stale webhook owner token was accepted';
+            END IF;
+            IF NOT public.complete_processed_webhook(v_stale_event_id, v_new_token) THEN
+              RAISE EXCEPTION 'Recovered webhook owner could not complete the event';
+            END IF;
+
+            SELECT * INTO v_claim FROM public.claim_processed_webhook(v_release_event_id);
+            PERFORM public.release_processed_webhook(v_release_event_id, gen_random_uuid());
+            IF NOT EXISTS (
+              SELECT 1 FROM public.processed_webhooks WHERE event_id = v_release_event_id
+            ) THEN
+              RAISE EXCEPTION 'Webhook release accepted a non-owner token';
+            END IF;
+            PERFORM public.release_processed_webhook(v_release_event_id, v_claim.claim_token);
+            IF EXISTS (
+              SELECT 1 FROM public.processed_webhooks WHERE event_id = v_release_event_id
+            ) THEN
+              RAISE EXCEPTION 'Webhook release did not clear the owned claim';
+            END IF;
+
+            DELETE FROM public.processed_webhooks
+            WHERE event_id IN (v_event_id, v_stale_event_id);
+          END;
+          $verify$;
+          SQL
+          echo "Schema history, webhook RPC ownership/idempotency, and RLS assertions passed."
+
       - name: Stop local Supabase
         if: always()
         run: |
