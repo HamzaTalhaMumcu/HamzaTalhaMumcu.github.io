@@ -72,7 +72,7 @@ jobs:
           else
             status=$?
             echo "::error::Local migration reset failed; sanitized diagnostics follow."
-            grep -Eo 'MigrationApplyError|DbSetupError|ResetLocalDbNotRunningError|migration [0-9]{4}_[A-Za-z0-9_-]+|relation "[^"]+" does not exist|syntax error at or near "[^"]+"' "$log" | sort -u || true
+            grep -Eo 'MigrationApplyError|DbSetupError|ResetLocalDbNotRunningError|migration [0-9]{4}_[A-Za-z0-9_-]+|relation "[^"]+" does not exist|syntax error at or near "[^"]+"|ERROR: [A-Za-z0-9 _.-]{1,160}' "$log" | sort -u || true
             exit "$status"
           fi
 
@@ -231,6 +231,63 @@ jobs:
             WHERE event_id IN (v_event_id, v_stale_event_id);
           END;
           $verify$;
+
+          BEGIN;
+          INSERT INTO auth.users (
+            id, aud, role, email, encrypted_password, email_confirmed_at,
+            created_at, updated_at, raw_app_meta_data, raw_user_meta_data
+          ) VALUES
+            (
+              'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              'authenticated', 'authenticated', 'ci-rls-owner-a@example.invalid',
+              '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb
+            ),
+            (
+              'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              'authenticated', 'authenticated', 'ci-rls-owner-b@example.invalid',
+              '', now(), now(), now(), '{}'::jsonb, '{}'::jsonb
+            );
+          INSERT INTO public.projects (id, user_id, name) VALUES
+            (
+              'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+              'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              'CI RLS owner A'
+            ),
+            (
+              'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+              'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+              'CI RLS owner B'
+            );
+          SET LOCAL ROLE authenticated;
+          SELECT set_config(
+            'request.jwt.claim.sub',
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            true
+          );
+          SELECT set_config(
+            'request.jwt.claims',
+            '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}',
+            true
+          );
+          DO $rls$
+          DECLARE
+            v_count integer;
+          BEGIN
+            SELECT count(*) INTO v_count
+            FROM public.projects
+            WHERE id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+            IF v_count <> 1 THEN
+              RAISE EXCEPTION 'Authenticated project owner cannot see their own row';
+            END IF;
+            SELECT count(*) INTO v_count
+            FROM public.projects
+            WHERE id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+            IF v_count <> 0 THEN
+              RAISE EXCEPTION 'Authenticated project owner can see another user row';
+            END IF;
+          END;
+          $rls$;
+          ROLLBACK;
           SQL
           echo "Schema history, webhook RPC ownership/idempotency, and RLS assertions passed."
 
