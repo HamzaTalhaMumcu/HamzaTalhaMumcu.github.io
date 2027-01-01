@@ -293,8 +293,26 @@ jobs:
 
       - name: Stop local Supabase
         if: always()
+        shell: bash
         run: |
-          supabase stop --no-backup >/dev/null 2>&1 || true
+          stop_status=0
+          supabase stop --no-backup >/dev/null 2>&1 || stop_status=$?
+          project_id=$(awk -F '"' '/^project_id = / { print $2; exit }' supabase/config.toml)
+          if docker ps -a --format '{{.Names}}' | grep -Fq "$project_id"; then
+            echo "::error::Supabase containers remain after cleanup."
+            exit 1
+          fi
+          if docker volume ls --format '{{.Name}}' | grep -Fq "$project_id"; then
+            echo "::error::Supabase volumes remain after cleanup."
+            exit 1
+          fi
+          if docker network ls --format '{{.Name}}' | grep -Fq "$project_id"; then
+            echo "::error::Supabase networks remain after cleanup."
+            exit 1
+          fi
+          if [ "$stop_status" -ne 0 ]; then
+            echo "::warning::supabase stop returned $stop_status; resource absence was verified."
+          fi
           rm -f "$RUNNER_TEMP/supabase-start.log" "$RUNNER_TEMP/supabase-reset.log"
 
   deploy:
