@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
 import { processPaddleEvent } from "@/lib/paddle/process-webhook";
+import { hasValidPaddleWebhookEnvelope } from "@/lib/paddle/webhook-envelope";
 
 function requiredEnv(name: string) {
   const value = process.env[name]?.trim();
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
       requiredEnv("PADDLE_NOTIFICATION_WEBHOOK_SECRET"),
       signature,
     );
+    if (!hasValidPaddleWebhookEnvelope(event)) {
+      throw new Error("Invalid Paddle webhook event envelope.");
+    }
     await processPaddleEvent(event);
     return NextResponse.json({ received: true });
   } catch (error) {

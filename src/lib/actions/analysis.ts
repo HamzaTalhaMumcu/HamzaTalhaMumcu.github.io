@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PLAN_LIMITS } from "@/lib/billing/config";
 import { resolvePaddleEntitledPlan } from "@/lib/billing/paddle-entitlements";
+import { getGeminiModelCandidates } from "@/lib/ai/model-config";
 import {
   filterCreativeContent,
   hasPlanFeature,
@@ -122,17 +123,13 @@ function parseGeneratedContent(content: string): GeneratedInsights {
 }
 
 async function generateWithAi(apiKey: string, product: { name: string; url: string; description: string; adRequest: string; pageText: string; competitorText: string; variationStyle: string; brandContext: Record<string, string> }) {
-  const configuredModel = clean(process.env.AI_MODEL) || "gemini-2.5-flash-lite";
-  const models = Array.from(new Set([
-    configuredModel,
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash-lite",
-  ]));
+  const models = getGeminiModelCandidates(process.env.AI_MODEL);
   const systemPrompt = `You are Pitlo's direct-response advertising strategist. Analyze the product and return only valid JSON.
 Use this exact structure:
 {"analysis":{"summary":"string","audience":"string","painPoints":["string"],"promise":"string","positioning":"string","differentiators":["string"],"competitorInsights":["string"]},"strategy":{"objective":"string","firstTestRecommendation":"string","channels":["string"],"messagingPillars":["string"],"creativeDirections":["string"],"adAngles":["string"],"psychologicalAngles":[{"name":"Time and fatigue","painPoint":"string","hooks":{"fear":"string","curiosity":"string","roi":"string"},"cta":"string"},{"name":"Money and cost","painPoint":"string","hooks":{"fear":"string","curiosity":"string","roi":"string"},"cta":"string"},{"name":"Curiosity and pattern break","painPoint":"string","hooks":{"fear":"string","curiosity":"string","roi":"string"},"cta":"string"}],"visualBrief":"string","ugcScript":"string"},"variants":[{"kind":"hook","content":{"title":"string","body":"string","cta":"string","angle":"string","visualBrief":"string","ugcScript":"string"},"position":0},{"kind":"copy","content":{"title":"string","body":"string","cta":"string","angle":"string","visualBrief":"string","ugcScript":"string"},"position":0}]}
 Never produce generic academic slogans such as "Market with confidence" or "Clarity over noise". Do not claim that any hook, ad, angle, or strategy is "validated", "proven", "high-converting", "guaranteed", or already successful; there is no performance data yet. Use measured language such as "hypothesis", "test candidate", or "worth testing". Do not write a strategy report; write copy a media buyer can paste directly into Facebook Ads Manager or TikTok Ads. Make every output direct-response focused, concrete, and conversion-oriented. For each of these three required angles—Time and fatigue, Money and cost, Curiosity and pattern break—write a real pain point, three psychological hooks (Fear, Curiosity, and Logic/ROI), and a clear CTA. Also provide a practical Canva/Figma visual brief and a short video/UGC script with 0-3 second hook and 3-10 second body. Generate at least 3 painPoints, 3 differentiators, 3 channels, 3 messagingPillars, 3 creativeDirections, 3 adAngles, 2 hooks, and 2 ad copies. Set firstTestRecommendation to one specific generated angle or variant and explain briefly why it should be tested first based on product relevance, audience pain, clarity, and testability—not predicted conversion performance. Use the requested variation style for the variants. If competitor text is empty, return an empty competitorInsights array. Write every user-facing value in clear, natural English for a global audience. Be specific, credible, and avoid exaggerated or unsupported claims.`;
   const userPrompt = `Product information:\n${JSON.stringify(product)}`;
+  const requestSignal = AbortSignal.timeout(45_000);
   const request = (requestModel: string) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(requestModel)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -142,25 +139,35 @@ Never produce generic academic slogans such as "Market with confidence" or "Clar
       generationConfig: { temperature: 0.7, responseMimeType: "application/json" },
     }),
     cache: "no-store",
+    signal: requestSignal,
   });
 
-  let response = await request(models[0]);
+  let response: Response;
   let model = models[0];
-  for (let attempt = 0; attempt < 3 && [429, 500, 502, 503, 504].includes(response.status); attempt += 1) {
-    const retryAfter = Number(response.headers.get("retry-after"));
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(retryAfter * 1000, 10_000)
-      : 2000 * (attempt + 1);
-    await new Promise((resolve) => setTimeout(resolve, delay));
+  try {
     response = await request(model);
-  }
-  if (!response.ok && [404, 500, 502, 503, 504].includes(response.status)) {
-    for (const fallbackModel of models.slice(1)) {
-      console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying ${fallbackModel}.`);
-      response = await request(fallbackModel);
-      model = fallbackModel;
-      if (response.ok) break;
+    for (let attempt = 0; attempt < 3 && [429, 500, 502, 503, 504].includes(response.status); attempt += 1) {
+      const retryAfter = Number(response.headers.get("retry-after"));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 10_000)
+        : 2000 * (attempt + 1);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      response = await request(model);
     }
+    if (!response.ok && [404, 500, 502, 503, 504].includes(response.status)) {
+      for (const fallbackModel of models.slice(1)) {
+        console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying ${fallbackModel}.`);
+        response = await request(fallbackModel);
+        model = fallbackModel;
+        if (response.ok) break;
+      }
+    }
+  } catch (error) {
+    console.error(
+      "AI provider request failed:",
+      error instanceof Error ? error.name : "unknown_error",
+    );
+    throw new Error("The AI service could not be reached. Please try again.");
   }
 
   if (!response.ok) {
@@ -320,19 +327,34 @@ export async function generateMoreHooks(
       ? "Make the hooks empathetic, human, and storytelling-led while still including a clear CTA."
       : "Create three distinct direct-response hooks for A/B testing.";
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(clean(process.env.AI_MODEL) || "gemini-2.5-flash-lite")}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: `Return only valid JSON in this shape: {"variants":[{"kind":"hook","content":{"title":"string","body":"string","cta":"string","angle":"string"},"position":0}]}. ${modeInstruction} Never use generic slogans. Keep copy ready to paste into Meta or TikTok.` }],
-        },
-        contents: [{ role: "user", parts: [{ text: `Product: ${project.name}\nDescription: ${project.product_description ?? ""}\nExisting creative: ${source}` }] }],
-        generationConfig: { temperature: 0.8, responseMimeType: "application/json" },
-      }),
-      cache: "no-store",
-    });
-    if (!response.ok) return { error: `Gemini request failed (HTTP ${response.status}).` };
+    const requestBody = {
+      system_instruction: {
+        parts: [{ text: `Return only valid JSON in this shape: {"variants":[{"kind":"hook","content":{"title":"string","body":"string","cta":"string","angle":"string"},"position":0}]}. ${modeInstruction} Never use generic slogans. Keep copy ready to paste into Meta or TikTok.` }],
+      },
+      contents: [{ role: "user", parts: [{ text: `Product: ${project.name}\nDescription: ${project.product_description ?? ""}\nExisting creative: ${source}` }] }],
+      generationConfig: { temperature: 0.8, responseMimeType: "application/json" },
+    };
+    const models = getGeminiModelCandidates(process.env.AI_MODEL);
+    const requestSignal = AbortSignal.timeout(45_000);
+    let response: Response | undefined;
+    for (const model of models) {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+        cache: "no-store",
+        signal: requestSignal,
+      });
+      if (response.ok || ![404, 500, 502, 503, 504].includes(response.status)) break;
+      if (model !== models[models.length - 1]) {
+        console.warn(`Gemini model ${model} returned HTTP ${response.status}; trying ${models[models.indexOf(model) + 1]}.`);
+      }
+    }
+    if (!response) return { error: "Gemini did not return a response. Please try again." };
+    if (!response.ok) {
+      console.error("AI hook generation failed:", response.status);
+      return { error: `Gemini request failed (HTTP ${response.status}).` };
+    }
     const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
     const content = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
     if (!content) return { error: "Gemini returned an empty response." };

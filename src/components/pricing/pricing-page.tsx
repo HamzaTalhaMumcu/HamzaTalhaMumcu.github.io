@@ -171,8 +171,12 @@ export function PricingPage({
         setPriceResult({ period: billingPeriod, prices: result });
         setPriceError(null);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (active) {
+          console.error(
+            "Paddle price preview failed:",
+            error instanceof Error ? error.name : "unknown_error",
+          );
           setPriceError({
             period: billingPeriod,
             message: "Paddle could not load localized plan prices.",
@@ -248,7 +252,11 @@ export function PricingPage({
         },
       });
       setCheckoutOpen(true);
-    } catch {
+    } catch (error) {
+      console.error(
+        "Paddle checkout open failed:",
+        error instanceof Error ? error.name : "unknown_error",
+      );
       checkoutQuoteRef.current = null;
       setCheckoutOpen(false);
       setCheckoutError("Checkout could not be started. Please try again.");

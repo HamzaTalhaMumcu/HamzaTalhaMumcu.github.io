@@ -38,6 +38,7 @@ export async function createPaddleCheckoutTransaction(
   if (!user || !hasAuthenticatedCheckoutEmail(user.email)) {
     return { error: "Sign in to subscribe to a PITLO plan." };
   }
+
   const userEmail = user.email;
 
   if (billingPeriod !== "month" && billingPeriod !== "year") {
@@ -200,7 +201,10 @@ export async function createPaddleCheckoutTransaction(
       }
       return { error: "Checkout could not be started. Please try again." };
     }
-    console.error("Paddle checkout transaction failed.");
+    console.error(
+      "Paddle checkout transaction failed:",
+      error instanceof Error ? error.name : "unknown_error",
+    );
     return { error: "Checkout could not be started. Please try again." };
   }
 }

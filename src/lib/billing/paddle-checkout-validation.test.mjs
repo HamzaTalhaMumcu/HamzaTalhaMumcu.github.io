@@ -237,15 +237,17 @@ test("normalizes Paddle minor-unit totals for Checkout event comparison", () => 
   assert.equal(minorAmountToDecimalString("1", "INVALID"), null);
 });
 
-test("grants active Paddle access only after the latest transaction completed", () => {
+test("grants active Paddle access only after a paid or completed transaction", () => {
   const activeSubscription = {
     status: "active",
     cancelled: false,
     provider_subscription_id: "sub_123",
   };
   assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, "completed"), true);
-  assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, null), false);
-  assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, "past_due"), false);
+  assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, "paid"), true);
+  for (const status of [null, "ready", "billed", "past_due", "canceled"]) {
+    assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, status), false);
+  }
   assert.equal(
     paddleSubscriptionHasEntitlement(
       { ...activeSubscription, status: "trialing" },
@@ -260,7 +262,13 @@ test("grants active Paddle access only after the latest transaction completed", 
     ),
     false,
   );
-  assert.equal(paddleSubscriptionHasEntitlement(activeSubscription, "paid"), true);
+  assert.equal(
+    paddleSubscriptionHasEntitlement(
+      { ...activeSubscription, status: "trialing" },
+      "canceled",
+    ),
+    false,
+  );
   assert.equal(
     paddleSubscriptionHasEntitlement(
       { ...activeSubscription, status: "trialing" },

@@ -49,7 +49,11 @@ export function initializePaddleClient(options: {
       }
       return instance ?? null;
     })
-    .catch(() => {
+    .catch((error: unknown) => {
+      console.error(
+        "Paddle.js initialization failed:",
+        error instanceof Error ? error.name : "unknown_error",
+      );
       if (paddleConfigKey === configKey) {
         paddlePromise = null;
         paddleConfigKey = "";

@@ -3,11 +3,13 @@ import "server-only";
 import {
   EventName,
   type CustomerCreatedEvent,
+  type CustomerImportedEvent,
   type CustomerUpdatedEvent,
   type EventEntity,
   type SubscriptionActivatedEvent,
   type SubscriptionCanceledEvent,
   type SubscriptionCreatedEvent,
+  type SubscriptionImportedEvent,
   type SubscriptionPausedEvent,
   type SubscriptionPastDueEvent,
   type SubscriptionResumedEvent,
@@ -32,13 +34,17 @@ import { verifyPaddleCheckoutIdentity } from "@/lib/paddle/identity";
 type SubscriptionEvent =
   | SubscriptionActivatedEvent
   | SubscriptionCreatedEvent
+  | SubscriptionImportedEvent
   | SubscriptionUpdatedEvent
   | SubscriptionCanceledEvent
   | SubscriptionPausedEvent
   | SubscriptionPastDueEvent
   | SubscriptionResumedEvent
   | SubscriptionTrialingEvent;
-type CustomerEvent = CustomerCreatedEvent | CustomerUpdatedEvent;
+type CustomerEvent =
+  | CustomerCreatedEvent
+  | CustomerImportedEvent
+  | CustomerUpdatedEvent;
 type TransactionEvent =
   | TransactionBilledEvent
   | TransactionCanceledEvent
@@ -101,6 +107,7 @@ export async function processPaddleEvent(event: EventEntity) {
   try {
     switch (event.eventType) {
       case EventName.SubscriptionCreated:
+      case EventName.SubscriptionImported:
       case EventName.SubscriptionUpdated:
       case EventName.SubscriptionCanceled:
       case EventName.SubscriptionActivated:
@@ -111,6 +118,7 @@ export async function processPaddleEvent(event: EventEntity) {
         await handleSubscription(event);
         break;
       case EventName.CustomerCreated:
+      case EventName.CustomerImported:
       case EventName.CustomerUpdated:
         await handleCustomer(event);
         break;
