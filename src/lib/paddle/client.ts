@@ -38,6 +38,11 @@ export function initializePaddleClient(options: {
   paddlePromise = initializePaddle({
     token: options.token,
     environment,
+    checkout: {
+      settings: {
+        displayMode: "overlay",
+      },
+    },
     eventCallback: (event) => {
       listeners.forEach((listener) => listener(event));
     },

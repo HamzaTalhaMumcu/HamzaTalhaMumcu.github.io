@@ -57,6 +57,7 @@ export function PricingPage({
   const [checkoutError, setCheckoutError] = useState("");
   const [pendingPlan, setPendingPlan] = useState<PaidPlanKey | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
   const checkoutPendingRef = useRef(false);
   const checkoutQuoteRef = useRef<{
     priceId: string;
@@ -102,6 +103,30 @@ export function PricingPage({
   }, [clientToken, environment, tokenReady]);
 
   useEffect(() => subscribePaddleEvents((event) => {
+    if (event.name === "checkout.loaded") {
+      if (event.data?.settings.display_mode !== "overlay") {
+        paddleRef.current?.Checkout.close();
+        checkoutQuoteRef.current = null;
+        setCheckoutOpen(false);
+        setCheckoutLoading(false);
+        setCheckoutError("Paddle Checkout could not open in overlay mode. Please try again.");
+        return;
+      }
+      setCheckoutLoading(false);
+    }
+
+    if (
+      event.name === "checkout.error" ||
+      event.name === "checkout.payment.error"
+    ) {
+      paddleRef.current?.Checkout.close();
+      checkoutQuoteRef.current = null;
+      setCheckoutOpen(false);
+      setCheckoutLoading(false);
+      setCheckoutError("Paddle Checkout is unavailable right now. Please try again later.");
+      return;
+    }
+
     const quote = checkoutQuoteRef.current;
     if (event.data && quote) {
       const item = event.data.items[0];
@@ -115,12 +140,15 @@ export function PricingPage({
         paddleRef.current?.Checkout.close();
         checkoutQuoteRef.current = null;
         setCheckoutOpen(false);
+        setCheckoutLoading(false);
         setCheckoutError("The Paddle Checkout price changed. Refresh the page before trying again.");
+        return;
       }
     }
     if (event.name === "checkout.closed") {
       checkoutQuoteRef.current = null;
       setCheckoutOpen(false);
+      setCheckoutLoading(false);
     }
   }), []);
 
@@ -237,6 +265,8 @@ export function PricingPage({
         priceId: result.priceId,
         ...result.checkoutQuote,
       };
+      setCheckoutOpen(true);
+      setCheckoutLoading(true);
       paddle.Checkout.open({
         transactionId: result.transactionId,
         customer: {
@@ -251,7 +281,6 @@ export function PricingPage({
           successUrl: `${window.location.origin}/welcome`,
         },
       });
-      setCheckoutOpen(true);
     } catch (error) {
       console.error(
         "Paddle checkout open failed:",
@@ -259,6 +288,7 @@ export function PricingPage({
       );
       checkoutQuoteRef.current = null;
       setCheckoutOpen(false);
+      setCheckoutLoading(false);
       setCheckoutError("Checkout could not be started. Please try again.");
     } finally {
       checkoutPendingRef.current = false;
@@ -281,13 +311,14 @@ export function PricingPage({
             <button
               key={period}
               type="button"
+              disabled={checkoutOpen}
               onClick={() => setBillingPeriod(period)}
               aria-pressed={billingPeriod === period}
               className={`rounded-lg px-4 py-2.5 text-sm font-semibold ${
                 billingPeriod === period
                   ? "bg-[var(--pitlo-ink)] text-white"
                   : "text-[#5f625a]"
-              }`}
+              } disabled:cursor-not-allowed disabled:opacity-60`}
             >
               {period === "month" ? "Monthly" : "Yearly"}
             </button>
@@ -305,6 +336,11 @@ export function PricingPage({
       {checkoutError && (
         <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-700">
           {checkoutError}
+        </p>
+      )}
+      {checkoutLoading && (
+        <p role="status" className="mt-3 text-center text-sm text-[var(--pitlo-muted)]">
+          Opening secure Paddle Checkout…
         </p>
       )}
 
