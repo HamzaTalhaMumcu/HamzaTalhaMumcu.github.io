@@ -12,8 +12,8 @@ import {
   isExpectedPreviewQuote,
   minorAmountToDecimalString,
   normalizePaddleCountryCode,
-  previewQuotesMatch,
   resolveCheckoutTier,
+  validatePaddleCheckoutPreviews,
 } from "@/lib/billing/paddle-checkout-validation";
 import { getPaddleInstance } from "@/lib/paddle/get-paddle-instance";
 import { signPaddleCheckoutIdentity } from "@/lib/paddle/identity";
@@ -84,6 +84,15 @@ export async function createPaddleCheckoutTransaction(
       countryCode,
       customerIpAddress,
     );
+    const previewLocation = location.address
+      ? {
+          address: {
+            countryCode: location.address.countryCode as CountryCode,
+          },
+        }
+      : location.customerIpAddress
+        ? { customerIpAddress: location.customerIpAddress }
+        : {};
     const paddle = getPaddleInstance();
     startPaddleApiRootDiagnostics();
     const allowedPrice = {
@@ -104,21 +113,16 @@ export async function createPaddleCheckoutTransaction(
       };
     }
 
+    const pricingPreview = await paddle.pricingPreview.preview({
+      items: [{ priceId, quantity: 1 }],
+      ...previewLocation,
+    });
     const transactionPreview = await runPaddleCheckoutDiagnosticStage(
       "transaction_preview",
       () =>
         paddle.transactions.preview({
           items: [{ priceId, quantity: 1 }],
-          ...(location.address
-            ? {
-                address: {
-                  countryCode: location.address.countryCode as CountryCode,
-                },
-              }
-            : {}),
-          ...(location.customerIpAddress
-            ? { customerIpAddress: location.customerIpAddress }
-            : {}),
+          ...previewLocation,
         }),
       () =>
         previewDiagnosticPaddleTransaction({
@@ -126,23 +130,26 @@ export async function createPaddleCheckoutTransaction(
           location,
         }),
     );
-    const transactionTotal = transactionPreview.details.totals.total;
-    const previewCurrencyCode = transactionPreview.currencyCode;
-    const previewPrice = transactionPreview.items[0]?.price;
+    const previewValidation = validatePaddleCheckoutPreviews(
+      expectedQuote,
+      { id: priceId, productId: tier.productId },
+      pricingPreview,
+      transactionPreview,
+    );
 
-    if (
-      transactionPreview.items.length !== 1 ||
-      previewPrice?.id !== priceId ||
-      !previewQuotesMatch(expectedQuote, {
-        currencyCode: previewCurrencyCode,
-        total: transactionTotal,
-      })
-    ) {
+    if (!previewValidation.valid) {
+      if (previewValidation.reason === "displayed_price_changed") {
+        return {
+          error: "The displayed price changed. Refresh the pricing page before checking out.",
+        };
+      }
       return {
-        error: "The displayed price changed. Refresh the pricing page before checking out.",
+        error: "Checkout could not verify the displayed price. Please try again.",
       };
     }
 
+    const { total: transactionTotal, currencyCode: previewCurrencyCode } =
+      previewValidation.checkoutQuote;
     const totalForCheckout = minorAmountToDecimalString(
       transactionTotal,
       previewCurrencyCode,

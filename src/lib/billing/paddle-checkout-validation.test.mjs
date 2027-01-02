@@ -10,6 +10,7 @@ import {
   previewQuotesMatch,
   resolveConfiguredSubscriptionTier,
   resolveCheckoutTier,
+  validatePaddleCheckoutPreviews,
 } from "./paddle-checkout-validation.ts";
 import { paddleSubscriptionHasEntitlement } from "./config.ts";
 
@@ -228,6 +229,158 @@ test("rejects preview quotes that do not exactly match the server preview", () =
     false,
   );
   assert.equal(isExpectedPreviewQuote({ currencyCode: "USD", total: "-1" }), false);
+});
+
+test("validates displayed prices separately from trial-adjusted totals for all six plan periods", () => {
+  for (const tier of tiers) {
+    for (const billingPeriod of ["month", "year"]) {
+      const expectedQuote = {
+        currencyCode: "USD",
+        total: tier.priceAmountUsd[billingPeriod],
+      };
+      const priceId = tier.priceId[billingPeriod];
+      const pricingPreview = {
+        currencyCode: "USD",
+        details: {
+          lineItems: [
+            {
+              price: { id: priceId, productId: tier.productId },
+              quantity: 1,
+              totals: { total: tier.priceAmountUsd[billingPeriod] },
+            },
+          ],
+        },
+      };
+      const transactionPreview = {
+        currencyCode: "USD",
+        items: [{ price: { id: priceId, productId: tier.productId } }],
+        details: { totals: { total: "0" } },
+      };
+
+      assert.deepEqual(
+        validatePaddleCheckoutPreviews(
+          expectedQuote,
+          { id: priceId, productId: tier.productId },
+          pricingPreview,
+          transactionPreview,
+        ),
+        {
+          valid: true,
+          checkoutQuote: { currencyCode: "USD", total: "0" },
+        },
+        `${tier.key} ${billingPeriod}`,
+      );
+      assert.equal(
+        previewQuotesMatch(expectedQuote, {
+          currencyCode: "USD",
+          total: "0",
+        }),
+        false,
+        `${tier.key} ${billingPeriod} trial-adjusted due-now total`,
+      );
+    }
+  }
+});
+
+test("rejects pricing previews with a mismatched quote, catalog item, or quantity", () => {
+  const expectedQuote = { currencyCode: "USD", total: "1999" };
+  const expectedPrice = { id: "pri_starter_month", productId: "pro_starter" };
+  const lineItem = {
+    price: expectedPrice,
+    quantity: 1,
+    totals: { total: "1999" },
+  };
+  const preview = (items, currencyCode = "USD") => ({
+    currencyCode,
+    details: { lineItems: items },
+  });
+
+  const transactionPreview = {
+    currencyCode: "USD",
+    items: [{ price: expectedPrice }],
+    details: { totals: { total: "0" } },
+  };
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([lineItem]),
+      transactionPreview,
+    ),
+    { valid: true, checkoutQuote: { currencyCode: "USD", total: "0" } },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      { currencyCode: "USD", total: "2000" },
+      expectedPrice,
+      preview([lineItem]),
+      transactionPreview,
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([{ ...lineItem, price: { ...expectedPrice, id: "pri_other" } }]),
+      transactionPreview,
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([{ ...lineItem, price: { ...expectedPrice, productId: "pro_other" } }]),
+      transactionPreview,
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([{ ...lineItem, quantity: 2 }]),
+      transactionPreview,
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([lineItem, lineItem]),
+      transactionPreview,
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([lineItem], "EUR"),
+      { ...transactionPreview, currencyCode: "EUR" },
+    ),
+    { valid: false, reason: "displayed_price_changed" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([lineItem]),
+      { ...transactionPreview, currencyCode: "EUR" },
+    ),
+    { valid: false, reason: "transaction_preview_mismatch" },
+  );
+  assert.deepEqual(
+    validatePaddleCheckoutPreviews(
+      expectedQuote,
+      expectedPrice,
+      preview([lineItem]),
+      { ...transactionPreview, items: [] },
+    ),
+    { valid: false, reason: "transaction_preview_mismatch" },
+  );
 });
 
 test("normalizes Paddle minor-unit totals for Checkout event comparison", () => {

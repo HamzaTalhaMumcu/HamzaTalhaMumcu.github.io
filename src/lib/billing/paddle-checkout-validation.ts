@@ -159,6 +159,88 @@ export function previewQuotesMatch(
   );
 }
 
+type PaddlePricingPreviewSnapshot = {
+  currencyCode: string;
+  details: {
+    lineItems: readonly {
+      price: { id: string; productId: string };
+      quantity: number;
+      totals: { total: string };
+    }[];
+  };
+};
+
+type PaddleTransactionPreviewSnapshot<TCurrencyCode extends string> = {
+  currencyCode: TCurrencyCode;
+  items: readonly {
+    price?: { id: string; productId: string } | null;
+  }[];
+  details: { totals: { total: string } };
+};
+
+type PaddleCheckoutPreviewValidation<TCurrencyCode extends string> =
+  | {
+      valid: true;
+      checkoutQuote: { currencyCode: TCurrencyCode; total: string };
+    }
+  | {
+      valid: false;
+      reason: "displayed_price_changed" | "transaction_preview_mismatch";
+    };
+
+function paddlePricingPreviewMatchesExpectedQuote(
+  expected: unknown,
+  preview: PaddlePricingPreviewSnapshot,
+  expectedPrice: { id: string; productId: string },
+): boolean {
+  if (preview.details.lineItems.length !== 1) return false;
+
+  const [lineItem] = preview.details.lineItems;
+  return (
+    lineItem.price.id === expectedPrice.id &&
+    lineItem.price.productId === expectedPrice.productId &&
+    lineItem.quantity === 1 &&
+    previewQuotesMatch(expected, {
+      currencyCode: preview.currencyCode,
+      total: lineItem.totals.total,
+    })
+  );
+}
+
+export function validatePaddleCheckoutPreviews<TCurrencyCode extends string>(
+  expected: unknown,
+  expectedPrice: { id: string; productId: string },
+  pricingPreview: PaddlePricingPreviewSnapshot,
+  transactionPreview: PaddleTransactionPreviewSnapshot<TCurrencyCode>,
+): PaddleCheckoutPreviewValidation<TCurrencyCode> {
+  if (
+    !paddlePricingPreviewMatchesExpectedQuote(
+      expected,
+      pricingPreview,
+      expectedPrice,
+    )
+  ) {
+    return { valid: false, reason: "displayed_price_changed" };
+  }
+
+  const transactionPrice = transactionPreview.items[0]?.price;
+  const checkoutQuote = {
+    currencyCode: transactionPreview.currencyCode,
+    total: transactionPreview.details.totals.total,
+  };
+  if (
+    transactionPreview.items.length !== 1 ||
+    transactionPrice?.id !== expectedPrice.id ||
+    transactionPrice.productId !== expectedPrice.productId ||
+    transactionPreview.currencyCode !== pricingPreview.currencyCode ||
+    !isExpectedPreviewQuote(checkoutQuote)
+  ) {
+    return { valid: false, reason: "transaction_preview_mismatch" };
+  }
+
+  return { valid: true, checkoutQuote };
+}
+
 export function minorAmountToDecimalString(
   amount: string,
   currencyCode: string,

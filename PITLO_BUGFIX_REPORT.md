@@ -1,7 +1,7 @@
 # PITLO Critical Bugfix Report
 
 **Date:** 2027-01-02
-**Status:** AI model compatibility corrected in code. The Paddle findings below record the initial investigation; the later Live recheck found the default payment link and transaction webhook subscriptions configured. See [PITLO_FINAL_PADDLE_VERIFICATION.md](./PITLO_FINAL_PADDLE_VERIFICATION.md) for current status.
+**Status:** AI model compatibility and the Paddle displayed-price mismatch are corrected in code. The Paddle findings below record the initial investigation; the later Live recheck found the default payment link and transaction webhook subscriptions configured. See [PITLO_FINAL_PADDLE_VERIFICATION.md](./PITLO_FINAL_PADDLE_VERIFICATION.md) for the Live configuration status.
 
 ## 1. AI analysis
 
@@ -50,7 +50,7 @@ Google model lifecycle references:
 ### Safe code changes
 
 - Improved server and browser diagnostics to record only provider error codes/statuses or JavaScript error names. User-facing errors remain generic; raw provider responses and secrets are not logged.
-- Left Production-only environment checks, price validation, session authorization, checkout identity signing, quote comparison, webhook processing, and return URL unchanged.
+- At that stage, left Production-only environment checks, price validation, session authorization, checkout identity signing, quote comparison, webhook processing, and return URL unchanged. The later quote-comparison correction is documented in Section 3.
 - No source change can safely repair the missing account-level payment link or notification subscriptions; both require changing the Live Paddle account configuration.
 
 ## Changed files
@@ -63,6 +63,39 @@ Google model lifecycle references:
 - `src/components/pricing/pricing-page.tsx`
 - `PITLO_BUGFIX_REPORT.md`
 - `PITLO_DEVELOPMENT_LOG.md`
+
+## 3. Paddle Subscribe displayed-price mismatch
+
+### Root cause
+
+The pricing page sends the selected Paddle `PricePreview` line item's total as the quote corresponding to the displayed recurring plan price. The Server Action compared that value with `transactions.preview.details.totals.total`, which represents the amount due now. Because each configured plan has a seven-day trial, the transaction preview can correctly report `0` due now while the displayed recurring amount is nonzero. That comparison produced the “The displayed price changed” error despite a valid plan, period, product, and price mapping.
+
+### Correction
+
+- The Server Action now requests a server-side `pricingPreview.preview` with the same configured price, quantity, and location as the browser preview, and validates the displayed quote against that result.
+- Transaction preview remains separately checked for the exact price/product, single item, and matching currency. Its trial-adjusted due-now total remains the quote used for the created transaction and Checkout event verification.
+- Preserved authentication, existing-subscription checks, exact configured catalog validation (USD amount, billing period, and seven-day trial), and generic error handling. No comparison was removed and no successful fallback was added.
+
+### Files
+
+- `src/lib/actions/paddle-checkout.ts`
+- `src/lib/billing/paddle-checkout-validation.ts`
+- `src/lib/billing/paddle-checkout-validation.test.mjs`
+- `PITLO_BUGFIX_REPORT.md`
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Focused Paddle checkout validation tests | Passed: 16 tests, 0 failures |
+| `npm test` | Passed: 44 tests, 0 failures |
+| `npm run typecheck` | Passed |
+| `npm run lint` | Passed |
+| `npm run build` | Passed with placeholder local configuration; no Production Paddle or Supabase requests |
+| Playwright local mock test | Passed: all six Starter/Pro/Advanced monthly/yearly prices and Subscribe buttons; mock Paddle.js only, external requests blocked, anonymous sign-in guard verified, no Checkout opened |
+| Paddle Live API / authenticated Server Action | Not tested; no Live API call or approved non-production authenticated test account was used |
+
+No payment, customer, transaction, subscription, webhook, or Production database operation was performed. No commit or push was made for this correction.
 
 ## Verification
 
