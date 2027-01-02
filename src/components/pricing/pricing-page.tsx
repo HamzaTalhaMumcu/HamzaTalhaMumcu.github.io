@@ -17,7 +17,10 @@ import {
 } from "@/lib/billing/plan-access";
 import { paddleTiers } from "@/lib/billing/paddle-tiers";
 import { usePlanUpgrade } from "@/components/billing/plan-upgrade-provider";
-import { isSevenDayTrial } from "@/lib/billing/paddle-checkout-validation";
+import {
+  isPaddleOverlayDisplayMode,
+  isSevenDayTrial,
+} from "@/lib/billing/paddle-checkout-validation";
 
 type Props = {
   clientToken: string;
@@ -104,7 +107,8 @@ export function PricingPage({
 
   useEffect(() => subscribePaddleEvents((event) => {
     if (event.name === "checkout.loaded") {
-      if (event.data?.settings.display_mode !== "overlay") {
+      const displayMode = event.data?.settings.display_mode;
+      if (!isPaddleOverlayDisplayMode(displayMode)) {
         paddleRef.current?.Checkout.close();
         checkoutQuoteRef.current = null;
         setCheckoutOpen(false);

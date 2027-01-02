@@ -67,6 +67,12 @@ export function hasAuthenticatedCheckoutEmail(
   return Boolean(email?.trim());
 }
 
+export function isPaddleOverlayDisplayMode(
+  displayMode: string | undefined,
+): boolean {
+  return displayMode === "overlay" || displayMode === "wide-overlay";
+}
+
 export function normalizePaddleCountryCode(
   value: string | null | undefined,
 ): string | undefined {

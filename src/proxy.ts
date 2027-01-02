@@ -26,14 +26,24 @@ function supabaseConnectSources() {
   return Array.from(sources).join(" ");
 }
 
-function contentSecurityPolicy(nonce: string) {
+function contentSecurityPolicy(nonce: string, pathname: string) {
   const developmentDirective =
     process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
+  const paddleCheckoutEnabled =
+    pathname === "/pricing" ||
+    PROTECTED_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
   const supabaseSources = supabaseConnectSources();
   const connectSources = [
     "'self'",
     ...(supabaseSources ? [supabaseSources] : []),
     "https://*.paddle.com",
+  ].join(" ");
+  const styleSources = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    ...(paddleCheckoutEnabled ? ["https://*.paddle.com"] : []),
   ].join(" ");
 
   return [
@@ -44,7 +54,8 @@ function contentSecurityPolicy(nonce: string) {
     "form-action 'self'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `style-src 'self' 'nonce-${nonce}'`,
+    `style-src ${styleSources}`,
+    ...(paddleCheckoutEnabled ? ["style-src-attr 'unsafe-inline'"] : []),
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${developmentDirective} https://cdn.paddle.com https://*.paddle.com`,
     `connect-src ${connectSources}`,
     "frame-src 'self' https://*.paddle.com",
@@ -71,7 +82,10 @@ function applySecurityHeaders(
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const contentSecurityPolicyHeader = contentSecurityPolicy(nonce);
+  const contentSecurityPolicyHeader = contentSecurityPolicy(
+    nonce,
+    request.nextUrl.pathname,
+  );
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", contentSecurityPolicyHeader);

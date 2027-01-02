@@ -4,6 +4,7 @@ import {
   hasAuthenticatedCheckoutEmail,
   isAllowedPaddlePrice,
   isExpectedPreviewQuote,
+  isPaddleOverlayDisplayMode,
   isSevenDayTrial,
   minorAmountToDecimalString,
   normalizePaddleCountryCode,
@@ -80,6 +81,13 @@ test("accepts only authenticated users with an email", () => {
   assert.equal(hasAuthenticatedCheckoutEmail("user@example.com"), true);
   assert.equal(hasAuthenticatedCheckoutEmail(undefined), false);
   assert.equal(hasAuthenticatedCheckoutEmail("  "), false);
+});
+
+test("recognizes Paddle's wide overlay checkout mode", () => {
+  assert.equal(isPaddleOverlayDisplayMode("overlay"), true);
+  assert.equal(isPaddleOverlayDisplayMode("wide-overlay"), true);
+  assert.equal(isPaddleOverlayDisplayMode("inline"), false);
+  assert.equal(isPaddleOverlayDisplayMode(undefined), false);
 });
 
 test("omits missing and unknown country codes sent to Paddle", () => {
